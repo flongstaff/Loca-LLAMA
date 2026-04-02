@@ -30,12 +30,15 @@ document.addEventListener("DOMContentLoaded", () => {
   // My Mac is the default tab — load it immediately
   loadMyMac();
 
-  // Populate footer hardware info
-  fetch("/api/hardware/detect")
+  // Populate footer hardware info (3s timeout)
+  const hw = AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined;
+  fetch("/api/hardware/detect", { signal: hw })
     .then(r => r.ok ? r.json() : Promise.reject())
     .then(data => {
       const el = document.getElementById("footer-hardware");
-      if (el && data.chip) el.textContent = `${data.chip} · ${data.memory_gb || "?"}GB`;
+      if (!el) return;
+      if (data.chip) el.textContent = `${data.chip} · ${data.memory_gb || "?"}GB`;
+      else el.textContent = "localhost";
     })
     .catch(() => {
       const el = document.getElementById("footer-hardware");
