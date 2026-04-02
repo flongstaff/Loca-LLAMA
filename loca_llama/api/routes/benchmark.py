@@ -48,6 +48,7 @@ from loca_llama.benchmark import (
     run_benchmark_sweep,
 )
 from loca_llama.benchmark_report import generate_html_report
+from loca_llama.benchmark_results import BenchmarkRecord, save_result
 from loca_llama.throughput import run_throughput_test
 
 logger = logging.getLogger(__name__)
@@ -525,6 +526,39 @@ async def _run_benchmark_background(
         job.results = results
         job.aggregate = aggregate_results(results)
         job.status = "complete"
+
+        # Persist result to disk
+        try:
+            agg = job.aggregate
+            record = BenchmarkRecord(
+                type="speed",
+                model=job.model_id,
+                runtime=runtime.name,
+                tokens_per_second=agg.get("avg_tok_per_sec", 0),
+                ttft_ms=agg.get("avg_ttft_ms", 0),
+                total_time_ms=agg.get("total_time_ms", 0),
+                generated_tokens=agg.get("total_generated_tokens", 0),
+                settings={
+                    "prompt_type": prompt_type,
+                    "max_tokens": max_tokens,
+                    "context_length": context_length,
+                    "num_runs": job.num_runs,
+                },
+                speed_percentiles={
+                    "median_tps": agg.get("median_tok_per_sec", 0),
+                    "p95_tps": agg.get("p95_tok_per_sec", 0),
+                },
+                extra={
+                    "median_tps": agg.get("median_tok_per_sec", 0),
+                    "p95_tps": agg.get("p95_tok_per_sec", 0),
+                    "stddev_tps": agg.get("stddev_tok_per_sec", 0),
+                    "runs": agg.get("runs", 0),
+                },
+            )
+            save_result(record)
+            logger.info("Saved speed result for %s", job.model_id)
+        except Exception:
+            logger.exception("Failed to save benchmark result")
     except Exception as e:
         logger.error("Benchmark job %s failed: %s", job.job_id, e)
         job.status = "error"
@@ -891,7 +925,7 @@ async def start_sql_benchmark(
                     _update_sql_progress, job, m_idx, total_m, q_idx, total_q
                 )
 
-            results = await asyncio.to_thread(
+            results, total_seconds = await asyncio.to_thread(
                 run_sql_benchmark,
                 rt.url, req.model_ids,
                 api_key=rt.api_key,
@@ -914,10 +948,30 @@ async def start_sql_benchmark(
                     "ttft_ms": r.ttft_ms,
                     "total_ms": r.total_ms,
                     "retries": r.retries,
+                    "prompt_tokens": r.prompt_tokens,
+                    "completion_tokens": r.completion_tokens,
                 }
                 for r in results
             ]
+            if total_seconds is not None:
+                job.results.append({"_total_seconds": total_seconds})
             job.status = "complete"
+
+            # Persist SQL results per model
+            try:
+                from loca_llama.sql_bench import results_to_record
+                for model_id in req.model_ids:
+                    model_results = [r for r in results if r.model == model_id]
+                    if model_results:
+                        record = results_to_record(model_results, rt.name)
+                        record.settings = {
+                            "max_retries": req.max_retries,
+                            "difficulties": req.difficulties or ["all"],
+                        }
+                        save_result(record)
+                        logger.info("Saved SQL result for %s", model_id)
+            except Exception:
+                logger.exception("Failed to save SQL benchmark results")
         except Exception as e:
             logger.error("SQL bench job %s failed: %s", job.job_id, e)
             job.status = "error"

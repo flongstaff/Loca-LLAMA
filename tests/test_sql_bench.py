@@ -39,6 +39,8 @@ class TestCreateBenchmarkDb:
         assert "products" in tables
         assert "orders" in tables
         assert "order_items" in tables
+        assert "categories" in tables
+        assert "returns" in tables
         conn.close()
 
     def test_has_customer_data(self) -> None:
@@ -355,3 +357,94 @@ class TestPrintSqlSummary:
         output = capsys.readouterr().out
         assert "SQL BENCHMARK" in output
         assert "test" in output
+
+
+# ── New Table Data ─────────────────────────────────────────────────────────
+
+
+class TestNewTables:
+    """Tests for categories and returns tables."""
+
+    def test_has_categories_data(self) -> None:
+        conn = create_benchmark_db()
+        count = conn.execute("SELECT COUNT(*) FROM categories").fetchone()[0]
+        assert count > 0  # Category hierarchy (small table)
+        conn.close()
+
+    def test_has_returns_data(self) -> None:
+        conn = create_benchmark_db()
+        count = conn.execute("SELECT COUNT(*) FROM returns").fetchone()[0]
+        assert count == 50
+        conn.close()
+
+
+# ── New Fields ─────────────────────────────────────────────────────────────
+
+
+class TestSQLTaskResultFields:
+    """Tests for new SQLTaskResult fields."""
+
+    def test_token_fields_default(self) -> None:
+        r = SQLTaskResult(question_id=1, question="q", difficulty="easy", model="m")
+        assert r.prompt_tokens == 0
+        assert r.completion_tokens == 0
+
+    def test_multirun_fields_default(self) -> None:
+        r = SQLTaskResult(question_id=1, question="q", difficulty="easy", model="m")
+        assert r.pass_count == 0
+        assert r.run_count == 1
+
+    def test_token_fields_set(self) -> None:
+        r = SQLTaskResult(
+            question_id=1, question="q", difficulty="easy", model="m",
+            prompt_tokens=100, completion_tokens=50,
+        )
+        assert r.prompt_tokens == 100
+        assert r.completion_tokens == 50
+
+
+# ── Strict Mode ────────────────────────────────────────────────────────────
+
+
+class TestStrictMode:
+    """Tests for strict scoring mode."""
+
+    def test_strict_rejects_loose_float_match(self) -> None:
+        """Values within 1% but outside 0.1% should fail under strict."""
+        match_lenient, _ = compare_results(
+            ["val"], [(100.0,)],
+            ["val"], [(100.5,)],
+            strict=False,
+        )
+        assert match_lenient is True
+
+        match_strict, _ = compare_results(
+            ["val"], [(100.0,)],
+            ["val"], [(100.5,)],
+            strict=True,
+        )
+        assert match_strict is False
+
+    def test_strict_accepts_exact_match(self) -> None:
+        match, _ = compare_results(
+            ["name"], [("Alice",)],
+            ["name"], [("Alice",)],
+            strict=True,
+        )
+        assert match is True
+
+    def test_strict_no_fuzzy_unordered(self) -> None:
+        """Strict mode should not use fuzzy unordered fallback."""
+        match_lenient, _ = compare_results(
+            ["val"], [(100.0,), (200.0,)],
+            ["val"], [(200.2,), (100.1,)],
+            strict=False,
+        )
+        assert match_lenient is True
+
+        match_strict, _ = compare_results(
+            ["val"], [(100.0,), (200.0,)],
+            ["val"], [(200.2,), (100.1,)],
+            strict=True,
+        )
+        assert match_strict is False

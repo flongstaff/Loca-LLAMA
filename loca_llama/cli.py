@@ -323,6 +323,10 @@ def build_parser() -> argparse.ArgumentParser:
     sql.add_argument("--retries", type=int, default=2, help="Max retries per question (default: 2)")
     sql.add_argument("--mode", choices=["auto", "prompt", "tool-use"], default="auto",
                      help="Benchmark mode: auto (try tools then prompt), prompt, tool-use")
+    sql.add_argument("--strict", action="store_true",
+                     help="Strict scoring (no partial credit, tighter tolerance)")
+    sql.add_argument("--runs", type=int, default=1,
+                     help="Number of runs per question (default: 1)")
     sql.add_argument("--export", choices=["html"], help="Export format")
     sql.add_argument("--output", help="Output file path for export")
 
@@ -1033,29 +1037,42 @@ def cmd_sql(args) -> None:
             sys.exit(1)
 
     mode = getattr(args, "mode", "auto")
+    strict = getattr(args, "strict", False)
+    num_runs = getattr(args, "runs", 1)
 
     print_header("SQL Generation Benchmark")
     print(f"  {BOLD}Runtime:{RESET}  {rt.name} ({rt.url})")
     print(f"  {BOLD}Models:{RESET}   {', '.join(models)}")
     print(f"  {BOLD}Mode:{RESET}     {mode}")
+    if strict:
+        print(f"  {BOLD}Strict:{RESET}   yes")
+    if num_runs > 1:
+        print(f"  {BOLD}Runs:{RESET}     {num_runs}")
     if args.difficulty:
         print(f"  {BOLD}Filter:{RESET}   {args.difficulty}")
     print()
 
     difficulties = args.difficulty.split(",") if args.difficulty else None
 
-    results = run_sql_benchmark(
+    results, total_seconds = run_sql_benchmark(
         rt.url, models, api_key=rt.api_key,
         runtime_name=rt.name, difficulties=difficulties,
         max_retries=args.retries,
-        mode=mode,
+        mode=mode, strict=strict, num_runs=num_runs,
     )
-    print_sql_summary(results)
+    print_sql_summary(results, total_seconds=total_seconds)
 
     # Save each model's results
     for model in set(r.model for r in results):
         model_results = [r for r in results if r.model == model]
-        record = results_to_record(model_results, rt.name)
+        record = results_to_record(model_results, rt.name, total_seconds=total_seconds)
+        record.settings = {
+            "max_retries": args.retries,
+            "difficulties": difficulties or ["all"],
+            "mode": mode,
+            "strict": strict,
+            "num_runs": num_runs,
+        }
         path = save_result(record)
         print(f"Results saved to {path}")
 
@@ -1380,6 +1397,11 @@ def cmd_throughput(args) -> None:
         tokens_per_second=result.throughput_tps,
         generated_tokens=result.total_tokens,
         total_time_ms=result.elapsed_seconds * 1000,
+        settings={
+            "test_type": "throughput",
+            "concurrency": args.concurrency,
+            "total_requests": args.requests,
+        },
         extra={
             "test_type": "throughput",
             "concurrency": args.concurrency,

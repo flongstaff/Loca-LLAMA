@@ -284,3 +284,44 @@ def print_comparison_table(records: list[BenchmarkRecord]) -> None:
         ttft = f"{r.ttft_ms:.0f}ms" if r.ttft_ms else "—"
         quality = f"{r.quality_scores.get('pass_rate', 0):.0%}" if r.quality_scores else "—"
         print(f"{model_short:<45} {r.type:<10} {tps:>7} {ttft:>8} {quality:>8}")
+
+
+# ── Cost Estimation ────────────────────────────────────────────────────────
+
+_LOCAL_RUNTIMES = frozenset({"lm-studio", "omlx", "llama.cpp", "local", "litellm"})
+
+_PRICING: dict[str, tuple[float, float]] = {
+    # (input_per_1M_tokens, output_per_1M_tokens) in USD
+    "claude-opus": (15.0, 75.0),
+    "claude-sonnet": (3.0, 15.0),
+    "claude-haiku": (0.25, 1.25),
+    "gpt-4o-mini": (0.15, 0.6),
+    "gpt-4o": (2.5, 10.0),
+    "gpt-4-turbo": (10.0, 30.0),
+    "gpt-4": (30.0, 60.0),
+    "gpt-3.5": (0.5, 1.5),
+    "deepseek": (0.14, 0.28),
+    "gemini-pro": (1.25, 5.0),
+    "gemini-flash": (0.075, 0.3),
+}
+
+
+def estimate_cost_cents(
+    prompt_tokens: int,
+    completion_tokens: int,
+    runtime: str,
+    model: str,
+) -> float:
+    """Estimate cost in cents for a benchmark run.
+
+    Returns 0.0 for local runtimes. For cloud runtimes, uses known model
+    pricing or returns 0.0 for unknown models.
+    """
+    if runtime.lower() in _LOCAL_RUNTIMES:
+        return 0.0
+    model_lower = model.lower()
+    for key, (inp_price, out_price) in _PRICING.items():
+        if key in model_lower:
+            cost_usd = (prompt_tokens * inp_price + completion_tokens * out_price) / 1_000_000
+            return cost_usd * 100  # Convert to cents
+    return 0.0
