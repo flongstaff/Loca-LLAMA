@@ -1,3 +1,51 @@
+const CHART_FONT_SM = "10px 'Inter', -apple-system, sans-serif";
+const CHART_FONT_MD = "11px 'Inter', -apple-system, sans-serif";
+const CHART_FONT_LG = "12px 'Inter', -apple-system, sans-serif";
+
+// ── Resize Observer System ────────────────────────────────────────────
+// Tracks canvas → drawFn pairs so charts auto-redraw on container resize.
+
+const _resizeRegistry = new WeakMap();
+let _resizeObserver = null;
+
+function getResizeObserver() {
+  if (!_resizeObserver) {
+    let debounceTimer = null;
+    _resizeObserver = new ResizeObserver((entries) => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        for (const entry of entries) {
+          const canvases = entry.target.querySelectorAll("canvas");
+          canvases.forEach((c) => {
+            const info = _resizeRegistry.get(c);
+            if (info) info.drawFn();
+          });
+        }
+      }, 150);
+    });
+  }
+  return _resizeObserver;
+}
+
+/**
+ * Register a canvas to auto-redraw when its container resizes.
+ * Call this after drawing a chart. Pass the same draw function used to render.
+ * @param {HTMLCanvasElement} canvas
+ * @param {() => void} drawFn
+ */
+export function observeResize(canvas, drawFn) {
+  if (!canvas) return;
+  const container = canvas.parentElement;
+  if (!container) return;
+  // Clean up previous registration
+  const prev = _resizeRegistry.get(canvas);
+  if (prev && prev.container !== container) {
+    getResizeObserver().unobserve(prev.container);
+  }
+  _resizeRegistry.set(canvas, { drawFn, container });
+  getResizeObserver().observe(container);
+}
+
 export function setupCanvas(canvas, displayHeight = 200) {
   const container = canvas.parentElement;
   const dpr = window.devicePixelRatio || 1;
@@ -27,7 +75,7 @@ export function drawGuideLines(ctx, pad, w, h, maxY, unit = "G") {
   const colors = getThemeColors();
   ctx.strokeStyle = colors.border;
   ctx.lineWidth = 1;
-  ctx.font = "11px -apple-system, sans-serif";
+  ctx.font = CHART_FONT_MD;
   ctx.fillStyle = colors.textMuted;
   ctx.textAlign = "right";
 
@@ -87,7 +135,7 @@ export function drawTimeLabels(ctx, pad, w, h, timestamps, maxSlots, formatFn) {
 
   ctx.fillStyle = colors.textMuted;
   ctx.textAlign = "center";
-  ctx.font = "10px -apple-system, sans-serif";
+  ctx.font = CHART_FONT_SM;
 
   const firstX = pad.left + offset * stepX;
   const lastX = pad.left + (lastIdx + offset) * stepX;
@@ -136,7 +184,7 @@ export function drawBarChart(canvas, data, options = {}) {
   // Title
   if (options.title) {
     ctx.fillStyle = colors.textMuted;
-    ctx.font = "12px -apple-system, sans-serif";
+    ctx.font = CHART_FONT_LG;
     ctx.textAlign = "left";
     ctx.fillText(options.title, pad.left, 16);
   }
@@ -159,7 +207,7 @@ export function drawBarChart(canvas, data, options = {}) {
   const unit = options.unit || "";
   ctx.strokeStyle = colors.border;
   ctx.lineWidth = 1;
-  ctx.font = "11px -apple-system, sans-serif";
+  ctx.font = CHART_FONT_MD;
   ctx.fillStyle = colors.textMuted;
   ctx.textAlign = "right";
 
@@ -214,7 +262,7 @@ export function drawBarChart(canvas, data, options = {}) {
       const total = item.segments.reduce((sum, s) => sum + s.value, 0);
       const topY = pad.top + h - yOffset;
       ctx.fillStyle = colors.textMuted;
-      ctx.font = "10px -apple-system, sans-serif";
+      ctx.font = CHART_FONT_SM;
       ctx.textAlign = "center";
       ctx.fillText(total.toFixed(1) + unit, x + clampedBarWidth / 2, topY - 4);
     } else {
@@ -228,14 +276,14 @@ export function drawBarChart(canvas, data, options = {}) {
 
       // Value label above bar
       ctx.fillStyle = colors.textMuted;
-      ctx.font = "10px -apple-system, sans-serif";
+      ctx.font = CHART_FONT_SM;
       ctx.textAlign = "center";
       ctx.fillText(item.value.toFixed(1) + unit, x + clampedBarWidth / 2, y - 4);
     }
 
     // X-axis label below bar
     ctx.fillStyle = colors.textMuted;
-    ctx.font = "10px -apple-system, sans-serif";
+    ctx.font = CHART_FONT_SM;
     ctx.textAlign = "center";
     ctx.save();
     const labelX = x + clampedBarWidth / 2;
@@ -243,7 +291,7 @@ export function drawBarChart(canvas, data, options = {}) {
     // Truncate long labels
     const maxLabelWidth = clampedBarWidth + gap - 4;
     let label = item.label;
-    ctx.font = "10px -apple-system, sans-serif";
+    ctx.font = CHART_FONT_SM;
     if (ctx.measureText(label).width > maxLabelWidth) {
       while (label.length > 3 && ctx.measureText(label + "...").width > maxLabelWidth) {
         label = label.slice(0, -1);
@@ -280,7 +328,7 @@ export function drawLineChart(canvas, data, options = {}) {
   // Title
   if (options.title) {
     ctx.fillStyle = colors.textMuted;
-    ctx.font = "12px -apple-system, sans-serif";
+    ctx.font = CHART_FONT_LG;
     ctx.textAlign = "left";
     ctx.fillText(options.title, pad.left, 16);
   }
@@ -298,7 +346,7 @@ export function drawLineChart(canvas, data, options = {}) {
   const unit = options.unit || "";
   ctx.strokeStyle = colors.border;
   ctx.lineWidth = 1;
-  ctx.font = "11px -apple-system, sans-serif";
+  ctx.font = CHART_FONT_MD;
   ctx.fillStyle = colors.textMuted;
   ctx.textAlign = "right";
 
@@ -354,7 +402,7 @@ export function drawLineChart(canvas, data, options = {}) {
   // X-axis labels
   ctx.fillStyle = colors.textMuted;
   ctx.textAlign = "center";
-  ctx.font = "10px -apple-system, sans-serif";
+  ctx.font = CHART_FONT_SM;
 
   // Show first, last, and middle labels
   const drawLabel = (idx) => {
@@ -387,4 +435,235 @@ function roundedRect(ctx, x, y, w, h, r, roundTop, roundBottom) {
   ctx.lineTo(x, y + (roundTop ? r : 0));
   if (roundTop) ctx.arcTo(x, y, x + r, y, r);
   else ctx.lineTo(x, y);
+}
+
+// ── Radar Chart ──────────────────────────────────────────────────────
+
+/**
+ * Draw a radar/spider chart.
+ * @param {HTMLCanvasElement} canvas
+ * @param {{labels: string[], datasets: Array<{label: string, values: number[], color: string}>}} data
+ * @param {{title?: string, height?: number, maxValue?: number}} options
+ */
+export function drawRadarChart(canvas, data, options = {}) {
+  if (!canvas || !data || !data.labels || data.labels.length < 3) return;
+
+  const height = options.height || 350;
+  const { ctx, displayWidth, displayHeight } = setupCanvas(canvas, height);
+  ctx.clearRect(0, 0, displayWidth, displayHeight);
+
+  const colors = getThemeColors();
+  const labels = data.labels;
+  const n = labels.length;
+  const cx = displayWidth / 2;
+  const cy = displayHeight / 2 + 10;
+  const radius = Math.min(displayWidth, displayHeight) / 2 - 50;
+  const maxVal = options.maxValue || 1;
+  const angleStep = (2 * Math.PI) / n;
+  const startAngle = -Math.PI / 2;
+
+  // Title
+  if (options.title) {
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = CHART_FONT_LG;
+    ctx.textAlign = "left";
+    ctx.fillText(options.title, 10, 16);
+  }
+
+  // Draw grid rings
+  for (const frac of [0.25, 0.5, 0.75, 1.0]) {
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const angle = startAngle + i * angleStep;
+      const x = cx + Math.cos(angle) * radius * frac;
+      const y = cy + Math.sin(angle) * radius * frac;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = colors.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Draw axis lines and labels
+  for (let i = 0; i < n; i++) {
+    const angle = startAngle + i * angleStep;
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(x, y);
+    ctx.strokeStyle = colors.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Label
+    const labelX = cx + Math.cos(angle) * (radius + 18);
+    const labelY = cy + Math.sin(angle) * (radius + 18);
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = CHART_FONT_SM;
+    ctx.textAlign = Math.abs(angle) < 0.1 || Math.abs(angle - Math.PI) < 0.1 ? "center" :
+                    angle > -Math.PI / 2 && angle < Math.PI / 2 ? "left" : "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(labels[i], labelX, labelY);
+  }
+
+  // Draw datasets
+  for (const ds of data.datasets) {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const val = Math.min(ds.values[i] || 0, maxVal);
+      const angle = startAngle + i * angleStep;
+      const x = cx + Math.cos(angle) * radius * (val / maxVal);
+      const y = cy + Math.sin(angle) * radius * (val / maxVal);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+
+    // Fill
+    ctx.save();
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = ds.color;
+    ctx.fill();
+    ctx.restore();
+
+    // Stroke
+    ctx.strokeStyle = ds.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Dots
+    for (let i = 0; i < n; i++) {
+      const val = Math.min(ds.values[i] || 0, maxVal);
+      const angle = startAngle + i * angleStep;
+      const x = cx + Math.cos(angle) * radius * (val / maxVal);
+      const y = cy + Math.sin(angle) * radius * (val / maxVal);
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = ds.color;
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+}
+
+// ── Scatter Plot ─────────────────────────────────────────────────────
+
+/**
+ * Draw a scatter plot.
+ * @param {HTMLCanvasElement} canvas
+ * @param {Array<{label: string, x: number, y: number, color?: string, size?: number}>} data
+ * @param {{title?: string, xLabel?: string, yLabel?: string, height?: number, xUnit?: string, yUnit?: string}} options
+ */
+export function drawScatterPlot(canvas, data, options = {}) {
+  if (!canvas || !data || data.length === 0) return;
+
+  const height = options.height || 350;
+  const { ctx, displayWidth, displayHeight } = setupCanvas(canvas, height);
+  ctx.clearRect(0, 0, displayWidth, displayHeight);
+
+  const colors = getThemeColors();
+  const pad = { top: 35, right: 30, bottom: 50, left: 60 };
+  const w = displayWidth - pad.left - pad.right;
+  const h = displayHeight - pad.top - pad.bottom;
+
+  // Title
+  if (options.title) {
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = CHART_FONT_LG;
+    ctx.textAlign = "left";
+    ctx.fillText(options.title, pad.left, 16);
+  }
+
+  // Determine ranges
+  const xVals = data.map(d => d.x);
+  const yVals = data.map(d => d.y);
+  let xMin = Math.min(...xVals) * 0.9;
+  let xMax = Math.max(...xVals) * 1.1;
+  let yMin = Math.min(...yVals) * 0.9;
+  let yMax = Math.max(...yVals) * 1.1;
+  if (xMin === xMax) { xMin -= 1; xMax += 1; }
+  if (yMin === yMax) { yMin -= 0.1; yMax += 0.1; }
+  xMin = Math.max(0, xMin);
+  yMin = Math.max(0, yMin);
+
+  // Grid lines
+  ctx.strokeStyle = colors.border;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+
+  for (const frac of [0, 0.25, 0.5, 0.75, 1.0]) {
+    const y = pad.top + h - frac * h;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(pad.left + w, y);
+    ctx.stroke();
+
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = CHART_FONT_SM;
+    ctx.textAlign = "right";
+    const yVal = yMin + frac * (yMax - yMin);
+    ctx.fillText(`${(yVal * 100).toFixed(0)}%`, pad.left - 6, y + 4);
+  }
+  ctx.setLineDash([]);
+
+  // Axes labels
+  ctx.fillStyle = colors.textMuted;
+  ctx.font = CHART_FONT_MD;
+  ctx.textAlign = "center";
+  if (options.xLabel) ctx.fillText(options.xLabel, pad.left + w / 2, displayHeight - 8);
+  if (options.yLabel) {
+    ctx.save();
+    ctx.translate(12, pad.top + h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(options.yLabel, 0, 0);
+    ctx.restore();
+  }
+
+  // X axis labels
+  for (const frac of [0, 0.5, 1.0]) {
+    const x = pad.left + frac * w;
+    const xVal = xMin + frac * (xMax - xMin);
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = CHART_FONT_SM;
+    ctx.textAlign = "center";
+    ctx.fillText(`${xVal.toFixed(0)}${options.xUnit || ""}`, x, pad.top + h + 18);
+  }
+
+  // Plot points
+  const palette = ["#6c8cff", "#22c55e", "#f59e0b", "#e91e63", "#00bcd4", "#9c27b0", "#ff5722", "#607d8b"];
+  data.forEach((d, i) => {
+    const x = pad.left + ((d.x - xMin) / (xMax - xMin)) * w;
+    const y = pad.top + h - ((d.y - yMin) / (yMax - yMin)) * h;
+    const r = d.size || 6;
+    const color = d.color || palette[i % palette.length];
+
+    // Glow
+    ctx.beginPath();
+    ctx.arc(x, y, r + 3, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.2;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Dot
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = CHART_FONT_SM;
+    ctx.textAlign = "center";
+    const labelText = d.label.length > 15 ? d.label.slice(0, 13) + "\u2026" : d.label;
+    ctx.fillText(labelText, x, y - r - 6);
+  });
 }

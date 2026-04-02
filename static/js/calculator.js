@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { escapeHtml, tierToCssClass } from "./utils.js";
-import { drawBarChart } from "./chart.js";
+import { drawBarChart, observeResize } from "./chart.js";
 
 let debounceTimer = null;
 let calculatorModels = [];
@@ -127,11 +127,9 @@ function renderBreakdownChart(data) {
     }
   }
 
-  drawBarChart(canvas, chartData, {
-    title: "Memory Breakdown vs Hardware",
-    unit: " GB",
-    height: 200,
-  });
+  const opts = { title: "Memory Breakdown vs Hardware", unit: " GB", height: 200 };
+  drawBarChart(canvas, chartData, opts);
+  observeResize(canvas, () => drawBarChart(canvas, chartData, opts));
 }
 
 function renderHardwareTable(hardware) {

@@ -42,13 +42,17 @@
     <nav>
       <button data-tab="mymac" class="active">My Mac</button>
       <button data-tab="compatibility">Compatibility</button>
+      <button data-tab="recommend">Recommend</button>
+      <span class="tab-separator" aria-hidden="true"></span>
       <button data-tab="models">Models</button>
       <button data-tab="local">Local Models</button>
       <button data-tab="hub">HuggingFace</button>
+      <span class="tab-separator" aria-hidden="true"></span>
       <button data-tab="benchmark">Benchmark</button>
+      <button data-tab="results">Results</button>
+      <span class="tab-separator" aria-hidden="true"></span>
       <button data-tab="memory">Memory</button>
       <button data-tab="calculator">Calculator</button>
-      <button data-tab="recommend">Recommend</button>
     </nav>
   </header>
 
@@ -369,10 +373,48 @@
       </div>
     </section>
 
+    <section id="tab-results" class="tab-content">
+      <h2>Benchmark Results</h2>
+      <div id="results-controls" class="results-toolbar">
+        <div class="filter-pills" id="results-type-pills">
+          <button class="pill active" data-filter="">All</button>
+          <button class="pill" data-filter="speed">Speed</button>
+          <button class="pill" data-filter="quality">Quality</button>
+          <button class="pill" data-filter="eval">Eval</button>
+          <button class="pill" data-filter="sql">SQL</button>
+          <button class="pill" data-filter="throughput">Throughput</button>
+        </div>
+        <div class="filter-pills" id="results-runtime-pills"></div>
+        <div class="results-toolbar-right">
+          <input type="text" id="results-model-filter" placeholder="Filter models…" class="input-filter">
+          <button class="btn btn-secondary" id="results-refresh-btn">Refresh</button>
+        </div>
+        <div class="results-legend">
+          <span class="legend-item"><span class="legend-swatch swatch-pass"></span> Pass</span>
+          <span class="legend-item"><span class="legend-swatch swatch-fail"></span> Fail</span>
+          <span class="legend-item"><span class="legend-swatch swatch-error"></span> Error</span>
+        </div>
+      </div>
+      <div id="results-leaderboard"></div>
+      <div id="results-speed-charts" class="results-charts"></div>
+      <div id="results-scatter-chart" class="results-charts"></div>
+      <div id="results-quality-heatmap"></div>
+      <div id="results-eval-section"></div>
+      <div id="results-sql-heatmap"></div>
+      <div id="results-radar-chart" class="results-charts"></div>
+      <div id="results-model-details"></div>
+    </section>
+
   </main>
 
   <footer>
-    Loca-LLAMA v0.1.0 &middot; localhost:8000
+    <div class="footer-content">
+      <span>Loca-LLAMA v0.1.0</span>
+      <span class="footer-sep">&middot;</span>
+      <span id="footer-hardware">detecting hardware…</span>
+      <span class="footer-sep">&middot;</span>
+      <a href="https://github.com/flong/loca-llama" target="_blank" rel="noopener">GitHub</a>
+    </div>
   </footer>
 
   <script type="module" src="/js/main.js?v=2"></script>

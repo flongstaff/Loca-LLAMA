@@ -14,6 +14,7 @@ from .scanner import router as scanner_router
 from .templates import router as templates_router
 from .calculator import router as calculator_router
 from .recommend import router as recommend_router
+from .results import router as results_router
 
 all_routers = [
     hardware_router,
@@ -28,4 +29,5 @@ all_routers = [
     runtime_router,
     calculator_router,
     recommend_router,
+    results_router,
 ]
