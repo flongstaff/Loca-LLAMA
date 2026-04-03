@@ -43,3 +43,14 @@ python3 -m pytest --coverage     # With coverage
   - `unified_report.py` — Unified mega-report combining all benchmarks
   - `code_sandbox.py` — Safe code execution for quality/eval scoring
 - `tests/` — pytest test suite
+
+## Benchmark Data & Docs
+
+- **Results location:** `~/.loca-llama/results/` — JSON files per run, read by `unified_report.py`
+- **Runner script:** `bench_all.sh` (root, gitignored) — runs all 5 benchmarks across all models
+- **Key docs (source of truth for settings/results):**
+  - `docs/benchmark_history.md` — complete run history, settings timeline, best known settings
+  - `docs/definitive_model_settings.md` — proven per-model settings backed by data
+  - `docs/omlx_optimization_guide.md` — comprehensive oMLX tuning reference
+  - `docs/benchmark_comparison.md` — comparison with sql-benchmark.nicklothian.com
+- **Rule:** Never change oMLX settings mid-benchmark. Always update docs after runs.

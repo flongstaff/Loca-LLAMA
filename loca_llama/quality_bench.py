@@ -298,6 +298,7 @@ def call_openai_api(
     ttft = 0.0
     tokens_generated = 0
     response_text = ""
+    reasoning_text = ""
     prompt_tokens = 0
     completion_tokens = 0
 
@@ -322,6 +323,13 @@ def call_openai_api(
                     completion_tokens = usage.get("completion_tokens", completion_tokens)
                 delta = chunk["choices"][0].get("delta", {})
                 content = delta.get("content", "")
+                reasoning = delta.get("reasoning_content", "")
+                # Count reasoning_content tokens (thinking models like Qwen3.5)
+                if reasoning:
+                    if ttft == 0.0:
+                        ttft = (time.monotonic() - start) * 1000
+                    reasoning_text += reasoning
+                    tokens_generated += 1
                 if content:
                     if ttft == 0.0:
                         ttft = (time.monotonic() - start) * 1000
@@ -329,6 +337,15 @@ def call_openai_api(
                     tokens_generated += 1
             except (json.JSONDecodeError, KeyError, IndexError):
                 continue
+
+    # For thinking models: if content was empty but reasoning had text,
+    # use reasoning as fallback (some models put everything there)
+    if not response_text.strip() and reasoning_text.strip():
+        response_text = reasoning_text
+    elif reasoning_text.strip() and response_text.strip():
+        # Combine both so answer extractors can see the full output.
+        # Wrap reasoning in <think> tags so existing strip logic works.
+        response_text = f"<think>{reasoning_text}</think>\n{response_text}"
 
     total_ms = (time.monotonic() - start) * 1000
     tps = tokens_generated / (total_ms / 1000) if total_ms > 0 else 0

@@ -32,6 +32,12 @@ benchmark_results.csv
 quality_results.json
 user_benchmark_results.json
 
+# Benchmark runner scripts and logs (local, not for repo)
+benchmark_log*.txt
+bench_all.sh
+bench_all_models.py
+direct_bench.py
+
 # Local testing artifacts
 pytest-of-flong/
 

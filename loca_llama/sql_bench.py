@@ -1490,8 +1490,16 @@ def run_sql_question_tool_use(
                 })
         else:
             # No tool call — try regex extraction as fallback
-            content = msg.get("content", "")
-            sql = extract_sql(content)
+            # For thinking models, combine reasoning_content + content
+            content = msg.get("content", "") or ""
+            reasoning = msg.get("reasoning_content", "") or ""
+            if reasoning and content:
+                full_text = f"<think>{reasoning}</think>\n{content}"
+            elif reasoning:
+                full_text = reasoning
+            else:
+                full_text = content
+            sql = extract_sql(full_text)
             if sql:
                 last_sql = sql
                 try:
