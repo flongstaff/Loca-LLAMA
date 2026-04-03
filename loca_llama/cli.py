@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+import time
 
 from .hardware import APPLE_SILICON_SPECS, MacSpec, detect_mac
 from .models import MODELS, LLMModel
@@ -338,6 +339,43 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--model", help="Model ID (auto-detected if omitted)")
     ev.add_argument("--samples", type=int, help="Max samples per benchmark (for quick runs)")
     ev.add_argument("--runtime", help="Runtime to use (auto-detected if omitted)")
+
+    # oMLX native benchmarks
+    omlx_perf = sub.add_parser("omlx-perf", help="Run oMLX native performance benchmark (PP/TG)")
+    omlx_perf.add_argument("--model", required=True, help="Model ID in oMLX")
+    omlx_perf.add_argument("--prompt-lengths", nargs="+", type=int, default=[1024, 4096],
+                           help="Prompt lengths to test (default: 1024 4096)")
+    omlx_perf.add_argument("--generation-length", type=int, default=128,
+                           help="Generation length (default: 128)")
+    omlx_perf.add_argument("--batch", nargs="+", type=int, default=None,
+                           help="Batch sizes for continuous batching (e.g., 2 4)")
+
+    omlx_intel = sub.add_parser("omlx-intel", help="Run oMLX native intelligence benchmarks")
+    omlx_intel.add_argument("--model", required=True, help="Model ID in oMLX")
+    omlx_intel.add_argument("--benchmarks", nargs="+",
+                            choices=["mmlu", "kmmlu", "cmmlu", "jmmlu", "hellaswag",
+                                     "truthfulqa", "arc_challenge", "winogrande", "gsm8k",
+                                     "humaneval", "mbpp", "livecodebench", "all"],
+                            default=["mmlu", "gsm8k"], help="Benchmarks to run")
+    omlx_intel.add_argument("--samples", type=int, default=100,
+                            help="Samples per benchmark (0 = full, default: 100)")
+    omlx_intel.add_argument("--batch-size", type=int, default=1,
+                            help="Batch size for concurrent questions (1-32)")
+
+    omlx_st = sub.add_parser("omlx-status", help="Show oMLX server status, models, and stats")
+
+    omlx_api = sub.add_parser("omlx-api", help="Show/diff oMLX API endpoint availability")
+    omlx_api.add_argument("--diff", action="store_true", help="Show changes since last check")
+    omlx_api.add_argument("--refresh", action="store_true", help="Re-probe and update cache")
+    omlx_api.add_argument("--version", action="store_true", help="Show oMLX server version")
+
+    hist = sub.add_parser("history", help="View benchmark and settings change history")
+    hist.add_argument("--type", choices=["benchmark_complete", "benchmark_failed",
+                                          "settings_changed", "api_failure", "crash", "note"],
+                       help="Filter by event type")
+    hist.add_argument("--model", help="Filter by model name")
+    hist.add_argument("--limit", type=int, default=50, help="Max events to show (default: 50)")
+    hist.add_argument("--export", action="store_true", help="Export as markdown")
 
     return parser
 
@@ -1075,6 +1113,12 @@ def cmd_sql(args) -> None:
         }
         path = save_result(record)
         print(f"Results saved to {path}")
+        try:
+            from .history import log_benchmark_complete
+            score = record.quality_scores.get("overall", {}).get("score") if record.quality_scores else None
+            log_benchmark_complete("sql", model, rt.name, score, {"num_results": len(model_results)})
+        except Exception:
+            pass
 
     # HTML export
     if args.export == "html":
@@ -1136,6 +1180,11 @@ def cmd_quality(args) -> None:
         )
         path = save_result(record)
         print(f"\nResults saved to {path}")
+        try:
+            from .history import log_benchmark_complete
+            log_benchmark_complete("quality", models[0], rt.name, None, {"compare": args.compare})
+        except Exception:
+            pass
     else:
         results = run_quality_benchmark(rt.url, models, api_key=rt.api_key, runtime_name=rt.name)
         print_quality_summary(results)
@@ -1146,6 +1195,12 @@ def cmd_quality(args) -> None:
             record = results_to_record(model_results, rt.name)
             path = save_result(record)
             print(f"Results saved to {path}")
+            try:
+                from .history import log_benchmark_complete
+                score = record.quality_scores.get("overall", {}).get("score") if record.quality_scores else None
+                log_benchmark_complete("quality", model, rt.name, score, {"num_tasks": len(model_results)})
+            except Exception:
+                pass
 
 
 def cmd_speed(args) -> None:
@@ -1205,8 +1260,18 @@ def cmd_speed(args) -> None:
                     extra={"median_tps": agg["median_tok_per_sec"], "runs": agg["runs"]},
                 )
                 save_result(record)
+                try:
+                    from .history import log_benchmark_complete
+                    log_benchmark_complete("speed", model_id, rt.name, agg["avg_tok_per_sec"], {"ttft_ms": agg["avg_ttft_ms"]})
+                except Exception:
+                    pass
             else:
                 print(f"\n  {RED}{model_id}: benchmark failed{RESET}")
+                try:
+                    from .history import log_benchmark_failed
+                    log_benchmark_failed("speed", model_id, rt.name, "benchmark failed")
+                except Exception:
+                    pass
     else:
         for model_id in model_ids:
             results = run_benchmark_suite(
@@ -1245,12 +1310,27 @@ def cmd_speed(args) -> None:
                 )
                 path = save_result(record)
                 print(f"    Saved to {path}")
+                try:
+                    from .history import log_benchmark_complete
+                    log_benchmark_complete("speed", model_id, rt.name, agg["avg_tok_per_sec"], {
+                        "ttft_ms": agg["avg_ttft_ms"],
+                        "median_tps": agg["median_tok_per_sec"],
+                        "p95_tps": agg["p95_tok_per_sec"],
+                    })
+                except Exception:
+                    pass
             else:
                 print(f"\n  {RED}Benchmark failed for {model_id}{RESET}")
                 for r in results:
                     if r.error:
                         print(f"    {r.error}")
                         break
+                try:
+                    from .history import log_benchmark_failed
+                    error_msg = next((r.error for r in results if r.error), "benchmark failed")
+                    log_benchmark_failed("speed", model_id, rt.name, error_msg or "benchmark failed")
+                except Exception:
+                    pass
 
 
 def cmd_monitor(args) -> None:
@@ -1412,6 +1492,15 @@ def cmd_throughput(args) -> None:
     )
     path = save_result(record)
     print(f"\n  Saved to {path}")
+    try:
+        from .history import log_benchmark_complete
+        log_benchmark_complete("throughput", model_id, rt.name, result.throughput_tps, {
+            "concurrency": args.concurrency,
+            "total_requests": args.requests,
+            "error_rate": result.error_rate,
+        })
+    except Exception:
+        pass
 
 
 def cmd_fetch_config(args) -> None:
@@ -1563,6 +1652,312 @@ def cmd_eval(args) -> None:
     )
     path = save_result(record)
     print(f"\n  Results saved to {path}")
+    try:
+        from .history import log_benchmark_complete
+        avg_score = sum(d["score"] for d in results.values()) / len(results) if results else None
+        log_benchmark_complete("eval", model_id, rt.name, avg_score, {"benchmarks": benches})
+    except Exception:
+        pass
+
+
+def _get_omlx_admin():
+    """Get an authenticated oMLX admin client or exit with error."""
+    import os
+    from .omlx_client import OmlxAdminClient, OmlxAuthError
+    url = os.environ.get("OMLX_URL", "http://127.0.0.1:8000")
+    api_key = os.environ.get("OMLX_API_KEY")
+    client = OmlxAdminClient(url, api_key=api_key)
+    try:
+        client.login()
+    except OmlxAuthError as e:
+        print(f"{RED}oMLX admin login failed: {e}{RESET}")
+        print(f"{DIM}Set OMLX_API_KEY environment variable.{RESET}")
+        raise SystemExit(1)
+    return client
+
+
+def cmd_omlx_perf(args) -> None:
+    """Run oMLX native performance benchmark."""
+    client = _get_omlx_admin()
+
+    print(f"\n{BOLD}oMLX Performance Benchmark{RESET}")
+    print(f"  Model: {args.model}")
+    print(f"  Prompt lengths: {args.prompt_lengths}")
+    if args.batch:
+        print(f"  Batch sizes: {args.batch}")
+    print(f"\n  {YELLOW}WARNING: This will unload ALL other models.{RESET}\n")
+
+    try:
+        bench_id = client.start_perf_benchmark(
+            args.model,
+            prompt_lengths=args.prompt_lengths,
+            generation_length=args.generation_length,
+            batch_sizes=args.batch,
+        )
+    except Exception as e:
+        print(f"{RED}Failed to start benchmark: {e}{RESET}")
+        return
+
+    print(f"  Benchmark started: {bench_id}")
+    print(f"  Streaming results...\n")
+
+    from .benchmark_results import BenchmarkRecord, save_result, detect_hardware_string
+
+    for event in client.stream_perf_results(bench_id):
+        etype = event["event"]
+        data = event["data"]
+        if etype == "progress":
+            msg = data.get("message", "") if isinstance(data, dict) else str(data)
+            print(f"  {DIM}{msg}{RESET}")
+        elif etype == "result" and isinstance(data, dict):
+            gen_tps = data.get("gen_tps", 0)
+            pp_tps = data.get("processing_tps", 0)
+            ttft = data.get("ttft_ms", 0)
+            pl = data.get("prompt_length", "?")
+            bs = data.get("batch_size", 1)
+            print(f"  {GREEN}PP={pp_tps:.1f} tok/s  TG={gen_tps:.1f} tok/s  TTFT={ttft:.0f}ms  (pp{pl} batch={bs}){RESET}")
+
+            record = BenchmarkRecord(
+                type="omlx-perf",
+                model=args.model,
+                runtime="omlx",
+                tokens_per_second=gen_tps,
+                ttft_ms=ttft,
+                hardware=detect_hardware_string(),
+                extra={
+                    "processing_tps": pp_tps,
+                    "tpot_ms": data.get("tpot_ms", 0),
+                    "peak_memory_bytes": data.get("peak_memory_bytes", 0),
+                    "prompt_length": pl,
+                    "batch_size": bs,
+                    "bench_id": bench_id,
+                },
+            )
+            path = save_result(record)
+            print(f"    {DIM}Saved: {path}{RESET}")
+            try:
+                from .history import log_benchmark_complete
+                log_benchmark_complete("omlx-perf", args.model, "omlx", gen_tps, {
+                    "processing_tps": pp_tps,
+                    "ttft_ms": ttft,
+                    "prompt_length": pl,
+                    "batch_size": bs,
+                })
+            except Exception:
+                pass
+        elif etype == "done":
+            print(f"\n  {GREEN}Benchmark complete.{RESET}")
+        elif etype == "error":
+            msg = data.get("message", str(data)) if isinstance(data, dict) else str(data)
+            print(f"  {RED}Error: {msg}{RESET}")
+            try:
+                from .history import log_benchmark_failed
+                log_benchmark_failed("omlx-perf", args.model, "omlx", msg)
+            except Exception:
+                pass
+
+
+def cmd_omlx_intel(args) -> None:
+    """Run oMLX native intelligence benchmarks."""
+    from .omlx_client import VALID_EVAL_BENCHMARKS
+
+    client = _get_omlx_admin()
+
+    # Build benchmarks dict
+    bench_names = args.benchmarks
+    if "all" in bench_names:
+        bench_names = sorted(VALID_EVAL_BENCHMARKS)
+
+    benchmarks = {name: args.samples for name in bench_names}
+
+    print(f"\n{BOLD}oMLX Intelligence Benchmark{RESET}")
+    print(f"  Model: {args.model}")
+    print(f"  Benchmarks: {', '.join(benchmarks.keys())}")
+    print(f"  Samples: {args.samples} per benchmark")
+    print(f"  Batch size: {args.batch_size}\n")
+
+    try:
+        bench_id = client.start_eval_benchmark(args.model, benchmarks, args.batch_size)
+    except Exception as e:
+        print(f"{RED}Failed to start benchmark: {e}{RESET}")
+        return
+
+    print(f"  Benchmark started: {bench_id}")
+    print(f"  Streaming results...\n")
+
+    accumulated: dict = {}
+    for event in client.stream_eval_results(bench_id):
+        etype = event["event"]
+        data = event["data"]
+        if etype == "progress":
+            msg = data.get("message", "") if isinstance(data, dict) else str(data)
+            print(f"  {DIM}{msg}{RESET}")
+        elif etype == "result" and isinstance(data, dict):
+            bench_name = data.get("benchmark", "?")
+            score = data.get("accuracy", data.get("score", 0))
+            correct = data.get("correct", 0)
+            total = data.get("total", 0)
+            print(f"  {GREEN}{bench_name}: {score*100:.1f}% ({correct}/{total}){RESET}")
+            accumulated[bench_name] = {"score": score, "correct": correct, "total": total}
+        elif etype == "done":
+            print(f"\n  {GREEN}Benchmark complete.{RESET}")
+            # Save accumulated results
+            if accumulated:
+                from .benchmark_results import BenchmarkRecord, save_result, detect_hardware_string
+                record = BenchmarkRecord(
+                    type="omlx-eval",
+                    model=args.model,
+                    runtime="omlx",
+                    hardware=detect_hardware_string(),
+                    quality_scores=accumulated,
+                    extra={"scoring_method": "native", "batch_size": args.batch_size, "bench_id": bench_id},
+                )
+                path = save_result(record)
+                print(f"  Results saved to {path}")
+                try:
+                    from .history import log_benchmark_complete
+                    avg_score = sum(v["score"] for v in accumulated.values()) / len(accumulated) if accumulated else None
+                    log_benchmark_complete("omlx-eval", args.model, "omlx", avg_score, {
+                        "benchmarks": list(accumulated.keys()),
+                    })
+                except Exception:
+                    pass
+        elif etype == "error":
+            msg = data.get("message", str(data)) if isinstance(data, dict) else str(data)
+            print(f"  {RED}Error: {msg}{RESET}")
+            try:
+                from .history import log_benchmark_failed
+                log_benchmark_failed("omlx-eval", args.model, "omlx", msg)
+            except Exception:
+                pass
+
+
+def cmd_omlx_status(args) -> None:
+    """Show oMLX server status."""
+    client = _get_omlx_admin()
+
+    print(f"\n{BOLD}oMLX Server Status{RESET}")
+
+    try:
+        health = client.get_health()
+        print(f"  Status: {GREEN}{health.get('status', 'unknown')}{RESET}")
+        version = health.get("version", health.get("server_version", "unknown"))
+        print(f"  Version: {version}")
+    except Exception as e:
+        print(f"  {RED}Health check failed: {e}{RESET}")
+        return
+
+    try:
+        models = client.list_models()
+        print(f"\n  {BOLD}Models ({len(models)}):{RESET}")
+        for m in models:
+            mid = m.get("id", m.get("name", "?"))
+            status = m.get("status", "?")
+            color = GREEN if status == "loaded" else DIM
+            mem = m.get("memory_gb", m.get("memory", ""))
+            mem_str = f" ({mem}GB)" if mem else ""
+            print(f"    {color}{mid}: {status}{mem_str}{RESET}")
+    except Exception as e:
+        print(f"  {RED}Failed to list models: {e}{RESET}")
+
+    try:
+        stats = client.get_stats()
+        print(f"\n  {BOLD}Stats:{RESET}")
+        for key in ["throughput_tps", "total_requests", "active_requests", "cache_hit_rate"]:
+            if key in stats:
+                print(f"    {key}: {stats[key]}")
+    except Exception as e:
+        print(f"  {DIM}Stats not available: {e}{RESET}")
+
+
+def cmd_history(args) -> None:
+    """View benchmark and settings change history."""
+    from .history import get_events, export_markdown
+
+    if getattr(args, "export", False):
+        md = export_markdown(limit=getattr(args, "limit", 200))
+        print(md)
+        return
+
+    events = get_events(
+        event_type=getattr(args, "type", None),
+        model=getattr(args, "model", None),
+        limit=getattr(args, "limit", 50),
+    )
+
+    if not events:
+        print(f"{DIM}No history events found.{RESET}")
+        return
+
+    print(f"\n{BOLD}History ({len(events)} events){RESET}\n")
+    for e in events:
+        ts = e.get("timestamp", 0)
+        date = time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
+        etype = e.get("event_type", "?")
+        summary = e.get("summary", "")
+
+        color = GREEN
+        if "fail" in etype or "crash" in etype:
+            color = RED
+        elif "change" in etype:
+            color = YELLOW
+
+        print(f"  {DIM}{date}{RESET}  {color}[{etype}]{RESET}  {summary}")
+
+
+def cmd_omlx_api(args) -> None:
+    """Show oMLX API endpoint availability and detect changes."""
+    client = _get_omlx_admin()
+
+    if getattr(args, "version", False):
+        try:
+            version = client.get_server_version()
+            print(f"oMLX version: {version}")
+        except Exception as e:
+            print(f"{RED}Failed to get version: {e}{RESET}")
+        return
+
+    if getattr(args, "diff", False):
+        changes = client.check_api_changes()
+        if not changes:
+            print(f"{GREEN}No API changes detected since last check.{RESET}")
+        else:
+            print(f"\n{BOLD}oMLX API Changes Detected:{RESET}")
+            for change in changes:
+                color = RED if "UNAVAILABLE" in change else YELLOW if "changed" in change else GREEN
+                print(f"  {color}{change}{RESET}")
+            try:
+                from .history import log_api_change
+                live_version = ""
+                try:
+                    live_version = client.get_server_version()
+                except Exception:
+                    pass
+                log_api_change(changes, version=live_version)
+            except Exception:
+                pass
+        return
+
+    # Default or --refresh: discover and cache
+    print(f"\n{BOLD}oMLX API Endpoint Discovery{RESET}")
+    if getattr(args, "refresh", False):
+        schema = client.discover_and_cache()
+        print(f"  Version: {schema['version']}")
+        print(f"  Cached: {schema['date']}\n")
+    else:
+        schema = {"endpoints": client.discover_api()}
+
+    endpoints = schema.get("endpoints", {})
+    for path, available in sorted(endpoints.items()):
+        status = f"{GREEN}available{RESET}" if available else f"{RED}unavailable{RESET}"
+        print(f"  {path:<40} {status}")
+
+    total = len(endpoints)
+    up = sum(1 for v in endpoints.values() if v)
+    print(f"\n  {up}/{total} endpoints available")
+
+    if getattr(args, "refresh", False):
+        print(f"\n  {DIM}Schema cached. Use --diff to check for changes.{RESET}")
 
 
 def main() -> None:
@@ -1596,6 +1991,11 @@ def main() -> None:
         "fetch-config": lambda: cmd_fetch_config(args),
         "report": lambda: cmd_report(args),
         "eval": lambda: cmd_eval(args),
+        "omlx-perf": lambda: cmd_omlx_perf(args),
+        "omlx-intel": lambda: cmd_omlx_intel(args),
+        "omlx-status": lambda: cmd_omlx_status(args),
+        "omlx-api": lambda: cmd_omlx_api(args),
+        "history": lambda: cmd_history(args),
     }
 
     commands[args.command]()
