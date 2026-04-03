@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from loca_llama.hardware import APPLE_SILICON_SPECS
+from loca_llama.models import MODELS
+from loca_llama.quantization import QUANT_FORMATS
 from loca_llama.analyzer import (
     CompatibilityTier,
     analyze_model,
@@ -14,26 +17,6 @@ from loca_llama.analyzer import (
     estimate_overhead_gb,
     max_context_for_model,
 )
-from loca_llama.hardware import APPLE_SILICON_SPECS
-from loca_llama.models import MODELS
-from loca_llama.quantization import QUANT_FORMATS
-
-
-@pytest.fixture
-def m4_pro_48():
-    return APPLE_SILICON_SPECS["M4 Pro 48GB"]
-
-
-@pytest.fixture
-def qwen_32b():
-    return next(m for m in MODELS if m.name == "Qwen 2.5 32B")
-
-
-@pytest.fixture
-def q4km():
-    return QUANT_FORMATS["Q4_K_M"]
-
-
 class TestEstimateModelSize:
     def test_known_model_size(self):
         """Q4_K_M (4.85 bpw) on a 32B model should be ~18-19 GB."""

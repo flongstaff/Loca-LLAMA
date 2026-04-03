@@ -10,8 +10,10 @@ from typing import AsyncGenerator
 
 from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from loca_llama import __version__
 from loca_llama.api.dependencies import init_state
 from loca_llama.api.routes import all_routers
 from loca_llama.api.state import AppState
@@ -50,7 +52,7 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title="Loca-LLAMA",
         description="Local LLM Apple Mac Analyzer — Web API",
-        version="0.1.0",
+        version=__version__,
         lifespan=lifespan,
     )
 
@@ -60,13 +62,29 @@ def create_app() -> FastAPI:
         allowed_hosts=["localhost", "127.0.0.1"],
     )
 
+    # Restrict cross-origin requests to localhost only
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://127.0.0.1:8000", "http://localhost:8000"],
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Content-Type"],
+    )
+
     # Add security response headers
     @application.middleware("http")
     async def add_security_headers(request: Request, call_next) -> Response:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; "
+            "connect-src 'self'; "
+            "img-src 'self' data:; "
+            "font-src 'self'; "
+            "frame-ancestors 'none'"
+        )
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         return response

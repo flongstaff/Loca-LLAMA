@@ -69,6 +69,16 @@ def _record_to_summary(rec: BenchmarkRecord, filename: str = "") -> dict[str, An
         }
     elif rec.type == "throughput":
         summary["metrics"] = rec.throughput_stats
+    elif rec.type == "omlx-perf":
+        summary["metrics"] = {
+            "tokens_per_second": round(rec.tokens_per_second, 1),
+            "ttft_ms": round(rec.ttft_ms, 1),
+            "processing_tps": rec.extra.get("processing_tps", 0),
+            "prompt_length": rec.extra.get("prompt_length", 0),
+            "batch_size": rec.extra.get("batch_size", 1),
+        }
+    elif rec.type == "omlx-eval":
+        summary["metrics"] = {"benchmarks": rec.quality_scores}
     else:
         summary["metrics"] = {}
 
@@ -155,6 +165,19 @@ async def get_scorecards(
         if card.throughput_data:
             sc["throughput"] = card.throughput_data
 
+        if card.omlx_perf_data:
+            sc["omlx_perf"] = card.omlx_perf_data
+
+        if card.omlx_eval_data:
+            sc["omlx_eval"] = {}
+            for k, v in card.omlx_eval_data.items():
+                if isinstance(v, dict) and "score" in v:
+                    sc["omlx_eval"][k] = {
+                        "score": v["score"],
+                        "correct": v.get("correct", 0),
+                        "total": v.get("total", 0),
+                    }
+
         scorecards.append(sc)
 
     return {"scorecards": scorecards}
@@ -200,7 +223,12 @@ async def list_models() -> dict[str, Any]:
 @router.get("/{filename}")
 async def get_result(filename: str) -> dict[str, Any]:
     """Get full detail of a single result by filename."""
+    # Prevent path traversal
+    if ".." in filename or "/" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
     filepath = RESULTS_DIR / filename
+    if not filepath.resolve().is_relative_to(RESULTS_DIR.resolve()):
+        raise HTTPException(status_code=400, detail="Invalid filename")
     if not filepath.exists() or not filepath.suffix == ".json":
         raise HTTPException(status_code=404, detail="Result not found")
 
@@ -215,13 +243,14 @@ async def get_result(filename: str) -> dict[str, Any]:
 @router.delete("/{filename}")
 async def delete_result(filename: str) -> dict[str, str]:
     """Delete a single result."""
-    filepath = RESULTS_DIR / filename
-    if not filepath.exists() or not filepath.suffix == ".json":
-        raise HTTPException(status_code=404, detail="Result not found")
-
-    # Prevent path traversal
+    # Prevent path traversal (must come before existence check)
     if ".." in filename or "/" in filename:
         raise HTTPException(status_code=400, detail="Invalid filename")
+    filepath = RESULTS_DIR / filename
+    if not filepath.resolve().is_relative_to(RESULTS_DIR.resolve()):
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    if not filepath.exists() or not filepath.suffix == ".json":
+        raise HTTPException(status_code=404, detail="Result not found")
 
     try:
         filepath.unlink()

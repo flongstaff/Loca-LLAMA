@@ -7,7 +7,9 @@ function switchTab(tabName) {
   stopMyMacPoll();
 
   document.querySelectorAll("[data-tab]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === tabName);
+    const isActive = btn.dataset.tab === tabName;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
   });
 
   document.querySelectorAll(".tab-content").forEach((section) => {

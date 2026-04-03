@@ -42,6 +42,9 @@ class ModelScorecard:
     eval_data: dict[str, Any] = field(default_factory=dict)
     sql_data: dict[str, Any] = field(default_factory=dict)
     throughput_data: dict[str, Any] = field(default_factory=dict)
+    # oMLX-native benchmark data
+    omlx_perf_data: dict[str, Any] = field(default_factory=dict)
+    omlx_eval_data: dict[str, Any] = field(default_factory=dict)
     # Computed
     overall_score: float = 0.0
 
@@ -109,6 +112,14 @@ def load_scorecards(
             card.throughput_data = rec.throughput_stats or rec.monitor_stats or {
                 "tokens_per_second": rec.tokens_per_second,
             }
+        elif rec_type == "omlx-perf":
+            card.omlx_perf_data = {
+                "tokens_per_second": rec.tokens_per_second,
+                "ttft_ms": rec.ttft_ms,
+                "extra": rec.extra,
+            }
+        elif rec_type == "omlx-eval":
+            card.omlx_eval_data = rec.quality_scores
 
     # Backfill hardware if all cards have empty hardware
     hw_fallback = detect_hardware_string()

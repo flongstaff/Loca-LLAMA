@@ -34,31 +34,31 @@
         </svg>
       </button>
     </div>
-    <nav>
-      <button data-tab="mymac" class="active">My Mac</button>
-      <button data-tab="compatibility">Compatibility</button>
-      <button data-tab="recommend">Recommend</button>
+    <nav role="tablist" aria-label="Main navigation">
+      <button data-tab="mymac" role="tab" aria-selected="true" aria-controls="tab-mymac" id="tab-btn-mymac" class="active">My Mac</button>
+      <button data-tab="compatibility" role="tab" aria-selected="false" aria-controls="tab-compatibility" id="tab-btn-compatibility">Compatibility</button>
+      <button data-tab="recommend" role="tab" aria-selected="false" aria-controls="tab-recommend" id="tab-btn-recommend">Recommend</button>
       <span class="tab-separator" aria-hidden="true"></span>
-      <button data-tab="models">Models</button>
-      <button data-tab="local">Local Models</button>
-      <button data-tab="hub">HuggingFace</button>
+      <button data-tab="models" role="tab" aria-selected="false" aria-controls="tab-models" id="tab-btn-models">Models</button>
+      <button data-tab="local" role="tab" aria-selected="false" aria-controls="tab-local" id="tab-btn-local">Local Models</button>
+      <button data-tab="hub" role="tab" aria-selected="false" aria-controls="tab-hub" id="tab-btn-hub">HuggingFace</button>
       <span class="tab-separator" aria-hidden="true"></span>
-      <button data-tab="benchmark">Benchmark</button>
-      <button data-tab="results">Results</button>
+      <button data-tab="benchmark" role="tab" aria-selected="false" aria-controls="tab-benchmark" id="tab-btn-benchmark">Benchmark</button>
+      <button data-tab="results" role="tab" aria-selected="false" aria-controls="tab-results" id="tab-btn-results">Results</button>
       <span class="tab-separator" aria-hidden="true"></span>
-      <button data-tab="memory">Memory</button>
-      <button data-tab="calculator">Calculator</button>
+      <button data-tab="memory" role="tab" aria-selected="false" aria-controls="tab-memory" id="tab-btn-memory">Memory</button>
+      <button data-tab="calculator" role="tab" aria-selected="false" aria-controls="tab-calculator" id="tab-btn-calculator">Calculator</button>
     </nav>
   </header>
 
   <main>
-    <section id="tab-mymac" class="tab-content active">
+    <section id="tab-mymac" class="tab-content active" role="tabpanel" aria-labelledby="tab-btn-mymac">
       <h2>My Mac</h2>
       <div id="mymac-content"></div>
       <div id="mymac-memory" class="mt-4"></div>
     </section>
 
-    <section id="tab-compatibility" class="tab-content">
+    <section id="tab-compatibility" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-compatibility">
       <h2>Compatibility Check</h2>
       <div class="controls">
         <label>Hardware
@@ -82,7 +82,7 @@
       <div id="compat-detail" class="detail-panel hidden"></div>
     </section>
 
-    <section id="tab-recommend" class="tab-content">
+    <section id="tab-recommend" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-recommend">
       <h2>Recommendations</h2>
       <div class="controls">
         <label>Hardware
@@ -106,7 +106,7 @@
       <div id="rec-detail" class="detail-panel hidden"></div>
     </section>
 
-    <section id="tab-models" class="tab-content">
+    <section id="tab-models" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-models">
       <h2>Model Database</h2>
       <div class="controls">
         <label>Family
@@ -117,7 +117,7 @@
       <div id="model-detail" class="detail-panel hidden" aria-live="polite"></div>
     </section>
 
-    <section id="tab-local" class="tab-content">
+    <section id="tab-local" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-local">
       <h2>Local Models</h2>
       <div class="controls">
         <button class="btn" id="scan-btn">Scan Default Paths</button>
@@ -130,7 +130,7 @@
       <div id="scan-results"></div>
     </section>
 
-    <section id="tab-hub" class="tab-content">
+    <section id="tab-hub" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-hub">
       <h2>HuggingFace Search</h2>
       <div class="controls">
         <label>Search
@@ -155,7 +155,7 @@
       <div id="hub-files" class="detail-panel hidden"></div>
     </section>
 
-    <section id="tab-benchmark" class="tab-content">
+    <section id="tab-benchmark" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-benchmark">
       <h2>Benchmark</h2>
       <div class="controls">
         <button class="btn" id="detect-runtimes-btn">Detect Runtimes</button>
@@ -263,7 +263,7 @@
       <div id="bench-sweep-results"></div>
     </section>
 
-    <section id="tab-calculator" class="tab-content">
+    <section id="tab-calculator" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-calculator">
       <h2>VRAM Calculator</h2>
       <div class="controls calculator-controls">
         <label>Auto-fill from model
@@ -324,7 +324,7 @@
       </div>
     </section>
 
-    <section id="tab-memory" class="tab-content">
+    <section id="tab-memory" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-memory">
       <h2>Memory Monitor</h2>
 
       <div class="memory-gauge">
@@ -368,7 +368,7 @@
       </div>
     </section>
 
-    <section id="tab-results" class="tab-content">
+    <section id="tab-results" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-results">
       <h2>Benchmark Results</h2>
       <div id="results-controls" class="results-toolbar">
         <div class="filter-pills" id="results-type-pills">

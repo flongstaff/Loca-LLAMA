@@ -23,7 +23,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from .quality_bench import call_openai_api, call_openai_with_tools
+from .llm_client import call_openai_api, call_openai_with_tools
 
 
 # ── Schema DDL ──────────────────────────────────────────────────────────────
@@ -1048,9 +1048,20 @@ def execute_sql_safe(
         if upper.startswith(prefix):
             raise ValueError(f"Blocked SQL statement: {prefix}")
 
-    cursor = conn.execute(sql)
-    columns = [desc[0].lower() for desc in cursor.description] if cursor.description else []
-    rows = cursor.fetchmany(10000)  # Cap row count
+    # Use progress_handler as a query timeout mechanism.
+    # The handler is called roughly every N SQLite VM instructions;
+    # returning non-zero cancels the query.
+    deadline = time.monotonic() + timeout
+    def _check_timeout() -> int:
+        return 1 if time.monotonic() > deadline else 0
+
+    conn.set_progress_handler(_check_timeout, 1000)
+    try:
+        cursor = conn.execute(sql)
+        columns = [desc[0].lower() for desc in cursor.description] if cursor.description else []
+        rows = cursor.fetchmany(10000)  # Cap row count
+    finally:
+        conn.set_progress_handler(None, 0)
     return columns, rows
 
 

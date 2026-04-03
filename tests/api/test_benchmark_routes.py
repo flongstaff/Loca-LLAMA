@@ -423,8 +423,8 @@ MOCK_SWEEP_RESULTS = [
 
 
 @pytest.mark.anyio
-@patch("loca_llama.api.routes.benchmark.detect_all_runtimes", return_value=MOCK_RUNTIMES)
-@patch("loca_llama.api.routes.benchmark.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
+@patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
+@patch("loca_llama.api.routes.sweep.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
 async def test_start_sweep_creates_job(mock_sweep, mock_detect, client):
     """POST /api/benchmark/sweep creates a sweep job and returns job_id."""
     resp = await client.post("/api/benchmark/sweep", json={
@@ -440,7 +440,7 @@ async def test_start_sweep_creates_job(mock_sweep, mock_detect, client):
 
 
 @pytest.mark.anyio
-@patch("loca_llama.api.routes.benchmark.detect_all_runtimes", return_value=MOCK_RUNTIMES)
+@patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
 async def test_start_sweep_unknown_runtime(mock_detect, client):
     """POST /api/benchmark/sweep rejects unknown runtime."""
     resp = await client.post("/api/benchmark/sweep", json={
@@ -452,7 +452,7 @@ async def test_start_sweep_unknown_runtime(mock_detect, client):
 
 
 @pytest.mark.anyio
-@patch("loca_llama.api.routes.benchmark.detect_all_runtimes", return_value=MOCK_RUNTIMES)
+@patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
 async def test_start_sweep_missing_models(mock_detect, client):
     """POST /api/benchmark/sweep rejects models not loaded in the runtime."""
     resp = await client.post("/api/benchmark/sweep", json={
@@ -464,7 +464,7 @@ async def test_start_sweep_missing_models(mock_detect, client):
 
 
 @pytest.mark.anyio
-@patch("loca_llama.api.routes.benchmark.detect_all_runtimes", return_value=MOCK_RUNTIMES)
+@patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
 async def test_start_sweep_unknown_prompt_type(mock_detect, client):
     """POST /api/benchmark/sweep rejects unknown prompt_type."""
     resp = await client.post("/api/benchmark/sweep", json={
@@ -477,8 +477,8 @@ async def test_start_sweep_unknown_prompt_type(mock_detect, client):
 
 
 @pytest.mark.anyio
-@patch("loca_llama.api.routes.benchmark.detect_all_runtimes", return_value=MOCK_RUNTIMES)
-@patch("loca_llama.api.routes.benchmark.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
+@patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
+@patch("loca_llama.api.routes.sweep.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
 async def test_sweep_status_complete(mock_sweep, mock_detect, client):
     """GET /api/benchmark/sweep/{job_id} returns completed results."""
     # Start sweep
@@ -511,7 +511,7 @@ async def test_sweep_status_not_found(client):
 
 
 @pytest.mark.anyio
-@patch("loca_llama.api.routes.benchmark.detect_all_runtimes", return_value=MOCK_RUNTIMES)
+@patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
 async def test_start_sweep_custom_prompt_required(mock_detect, client):
     """POST /api/benchmark/sweep with prompt_type=custom requires custom_prompt."""
     resp = await client.post("/api/benchmark/sweep", json={

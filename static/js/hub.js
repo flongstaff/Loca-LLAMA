@@ -27,7 +27,7 @@ async function searchHub() {
 
     const rows = data.results
       .map(
-        (m) => `<tr data-repo="${escapeHtml(m.repo_id)}" class="cursor-pointer">
+        (m) => `<tr data-repo="${escapeHtml(m.repo_id)}" class="cursor-pointer" role="button" tabindex="0">
           <td>${escapeHtml(m.repo_id)}</td>
           <td class="num">${formatDownloads(m.downloads)}</td>
           <td class="num">${m.likes}</td>
@@ -50,7 +50,11 @@ async function searchHub() {
       </table>`;
 
     resultsDiv.querySelectorAll("tr[data-repo]").forEach((tr) => {
-      tr.addEventListener("click", () => showRepoFiles(tr.dataset.repo));
+      const handler = () => showRepoFiles(tr.dataset.repo);
+      tr.addEventListener("click", handler);
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handler(); }
+      });
     });
   } catch (err) {
     resultsDiv.innerHTML = `<p class="error-message">${escapeHtml(err.message)}</p>`;

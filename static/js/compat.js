@@ -173,7 +173,7 @@ function renderCompatTable() {
 
   const rows = sorted
     .map(
-      (r) => `<tr data-model="${escapeHtml(r.model_name)}" class="cursor-pointer">
+      (r) => `<tr data-model="${escapeHtml(r.model_name)}" class="cursor-pointer" role="button" tabindex="0">
         <td>${escapeHtml(r.model_name)}</td>
         <td class="num">${r.total_memory_gb.toFixed(1)}</td>
         <td class="num">${r.headroom_gb.toFixed(1)}</td>
@@ -204,7 +204,11 @@ function renderCompatTable() {
   });
 
   container.querySelectorAll("tr[data-model]").forEach((tr) => {
-    tr.addEventListener("click", () => showDetail(tr.dataset.model));
+    const handler = () => showDetail(tr.dataset.model);
+    tr.addEventListener("click", handler);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handler(); }
+    });
   });
 }
 

@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loca-llama"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Local LLM Apple Mac Analyzer — check which LLMs your Mac can run, benchmark speed and quality"
+authors = [{name = "Franco Longstaff"}]
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"
@@ -40,6 +41,14 @@ loca-llama = "loca_llama.cli:main"
 loca-llama-ui = "loca_llama.interactive:main_interactive"
 loca-llama-web = "loca_llama.api.app:serve"
 
+[project.urls]
+Homepage = "https://github.com/FLongstaff/loca-llama"
+Repository = "https://github.com/FLongstaff/loca-llama"
+Issues = "https://github.com/FLongstaff/loca-llama/issues"
+
+[tool.setuptools.dynamic]
+version = {attr = "loca_llama.__version__"}
+
 [tool.setuptools.packages.find]
 include = ["loca_llama*"]
 
@@ -48,7 +57,7 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
-addopts = "-v --tb=short -x"
+addopts = "-v --tb=short"
 
 [tool.coverage.run]
 source = ["loca_llama"]
@@ -63,3 +72,11 @@ exclude_lines = [
     "pragma: no cover",
     "if __name__",
 ]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

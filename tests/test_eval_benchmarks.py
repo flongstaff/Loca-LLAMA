@@ -154,9 +154,9 @@ class TestExtractMcAnswer:
         text = "<think>Let me reason... maybe A? No.</think>B"
         assert _extract_mc_answer(text, ["A", "B", "C", "D"]) == "B"
 
-    def test_should_fall_back_to_first_matching_letter_in_text(self):
-        # Fallback scans every character left-to-right; "woulD" contains D before C appears
-        assert _extract_mc_answer("I would go with C on this one", ["A", "B", "C", "D"]) == "D"
+    def test_should_fall_back_to_first_standalone_letter_in_text(self):
+        # Fallback finds standalone C (not D embedded in "woulD")
+        assert _extract_mc_answer("I would go with C on this one", ["A", "B", "C", "D"]) == "C"
 
     def test_should_return_none_when_no_matching_letter_found(self):
         # Valid labels are "1" and "2" (digits); text contains no digits so all paths miss

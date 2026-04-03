@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 JobStatus = Literal["running", "complete", "error"]
-BenchmarkType = Literal["speed", "quality", "monitor", "eval", "sql", "throughput"]
+BenchmarkType = Literal["speed", "quality", "monitor", "eval", "sql", "throughput", "omlx-perf", "omlx-eval"]
 PromptType = Literal["default", "coding", "reasoning", "creative", "json"]
 Difficulty = Literal["trivial", "easy", "medium", "hard"]
 SQLResultStatus = Literal["pass", "fail", "error"]

@@ -173,9 +173,9 @@ class ProxyHandler(BaseHTTPRequestHandler):
             _print_live_status(log_entry)
 
     def _send_cors_headers(self) -> None:
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Origin", "http://127.0.0.1:1240")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
 
 def _print_live_status(latest: dict[str, Any]) -> None:

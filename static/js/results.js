@@ -51,6 +51,14 @@ export function initResults() {
 
   const modelFilter = document.getElementById("results-model-filter");
   if (modelFilter) modelFilter.addEventListener("input", applyFilters);
+
+  // Delegate to avoid inline onclick (blocked by CSP)
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "results-go-benchmark-btn") {
+      const tab = document.querySelector("[data-tab=benchmark]");
+      if (tab) tab.click();
+    }
+  });
 }
 
 export async function loadResults() {
@@ -122,7 +130,7 @@ function renderLeaderboard() {
         <div class="empty-state-icon">📊</div>
         <h4>No Benchmark Results Yet</h4>
         <p>Run speed, quality, eval, or SQL benchmarks to see your models compared here.</p>
-        <button class="btn" onclick="document.querySelector('[data-tab=benchmark]').click()">Go to Benchmarks</button>
+        <button class="btn" id="results-go-benchmark-btn">Go to Benchmarks</button>
       </div>`;
     return;
   }

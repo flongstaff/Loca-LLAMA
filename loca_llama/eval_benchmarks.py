@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from .quality_bench import call_openai_api
+from .llm_client import call_openai_api
 
 logger = logging.getLogger(__name__)
 
@@ -327,10 +327,12 @@ def _extract_mc_answer(response: str, valid_labels: list[str]) -> str | None:
     if m and m.group(1).upper() in upper_labels:
         return m.group(1).upper()
 
-    # First letter that matches
-    for ch in text:
-        if ch.upper() in upper_labels:
-            return ch.upper()
+    # Standalone label on its own or at start of line (not embedded in words)
+    # Build pattern from actual labels to handle both letter and numeric labels
+    escaped = "|".join(re.escape(l) for l in upper_labels)
+    m = re.search(rf"(?:^|[\s(])({escaped})(?:[\s).,:]|$)", text, re.IGNORECASE)
+    if m:
+        return m.group(1).upper()
 
     return None
 
@@ -772,7 +774,7 @@ MMLU_SUBJECTS = [
     "high_school_physics",
     "machine_learning",
     "professional_medicine",
-    "us_history",
+    "high_school_us_history",
     "world_religions",
 ]
 

@@ -178,8 +178,8 @@ MOCK_SWEEP_RESULTS = [
 
 
 @pytest.mark.anyio
-@patch("loca_llama.api.routes.benchmark.detect_all_runtimes", return_value=MOCK_RUNTIMES)
-@patch("loca_llama.api.routes.benchmark.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
+@patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
+@patch("loca_llama.api.routes.sweep.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
 async def test_sweep_results_have_bar_chart_fields(mock_sweep, mock_det, client):
     """Sweep results include per-model avg_tok_per_sec for bar chart comparison."""
     start = await client.post("/api/benchmark/sweep", json={

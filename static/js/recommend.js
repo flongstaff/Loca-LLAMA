@@ -125,7 +125,7 @@ function renderRecTable() {
 
   const rows = sorted
     .map(
-      (r) => `<tr data-model="${escapeHtml(r.model_name)}" class="cursor-pointer${recSelectedModel === r.model_name ? " active-row" : ""}">
+      (r) => `<tr data-model="${escapeHtml(r.model_name)}" class="cursor-pointer${recSelectedModel === r.model_name ? " active-row" : ""}" role="button" tabindex="0">
         <td class="num">${r.rank}</td>
         <td>${escapeHtml(r.model_name)}</td>
         <td>${escapeHtml(r.quant_name)}</td>
@@ -158,7 +158,7 @@ function renderRecTable() {
   });
 
   container.querySelectorAll("tr[data-model]").forEach((tr) => {
-    tr.addEventListener("click", () => {
+    const handler = () => {
       const name = tr.dataset.model;
       if (recSelectedModel === name) {
         recSelectedModel = null;
@@ -169,6 +169,10 @@ function renderRecTable() {
         showRecDetail(name);
         renderRecTable();
       }
+    };
+    tr.addEventListener("click", handler);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handler(); }
     });
   });
 }
