@@ -45,6 +45,8 @@ class ModelScorecard:
     # oMLX-native benchmark data
     omlx_perf_data: dict[str, Any] = field(default_factory=dict)
     omlx_eval_data: dict[str, Any] = field(default_factory=dict)
+    # Real-world task benchmark data
+    realworld_data: dict[str, Any] = field(default_factory=dict)
     # Computed
     overall_score: float = 0.0
 
@@ -120,6 +122,8 @@ def load_scorecards(
             }
         elif rec_type == "omlx-eval":
             card.omlx_eval_data = rec.quality_scores
+        elif rec_type == "realworld":
+            card.realworld_data = rec.quality_scores
 
     # Backfill hardware if all cards have empty hardware
     hw_fallback = detect_hardware_string()
@@ -144,7 +148,7 @@ def compute_overall_score(card: ModelScorecard, all_cards: list[ModelScorecard])
     Missing categories get weight redistributed proportionally.
     """
     weights = {
-        "speed": 20, "quality": 20, "eval": 25, "sql": 20, "throughput": 15,
+        "speed": 15, "quality": 15, "eval": 20, "sql": 15, "throughput": 10, "realworld": 25,
     }
     scores: dict[str, float] = {}
 
@@ -174,6 +178,10 @@ def compute_overall_score(card: ModelScorecard, all_cards: list[ModelScorecard])
     # SQL: pass_rate
     if card.sql_data and "pass_rate" in card.sql_data:
         scores["sql"] = card.sql_data["pass_rate"]
+
+    # Realworld: pass_rate is already 0-1
+    if card.realworld_data and "pass_rate" in card.realworld_data:
+        scores["realworld"] = card.realworld_data["pass_rate"]
 
     # Throughput: normalize to 0-1 relative to best
     if card.throughput_data:
