@@ -377,6 +377,16 @@ def build_parser() -> argparse.ArgumentParser:
     hist.add_argument("--limit", type=int, default=50, help="Max events to show (default: 50)")
     hist.add_argument("--export", action="store_true", help="Export as markdown")
 
+    # ── realworld benchmark ──
+    realworld_parser = sub.add_parser("realworld", help="Run realworld benchmark (60 real-world scenarios)")
+    realworld_parser.add_argument("--model", help="Model ID (auto-detected if omitted)")
+    realworld_parser.add_argument("--category", help="Comma-separated categories: dev_coding,chat_assist,reasoning,sysadmin,code_review,data_transform,game_dev,contamination")
+    realworld_parser.add_argument("--runtime", help="Runtime to use (auto-detected if omitted)")
+    realworld_parser.add_argument("--judge", action="store_true", help="Enable LLM-as-judge scoring (requires OpenRouter API key)")
+    realworld_parser.add_argument("--judge-model", default="anthropic/claude-3.5-sonnet", help="Judge model for Tier 3 scoring")
+    realworld_parser.add_argument("--compare-evals", action="store_true", help="Compare contamination scores with standard eval results")
+    realworld_parser.add_argument("--list", action="store_true", dest="list_tasks", help="List categories and task counts")
+
     return parser
 
 
@@ -1960,6 +1970,68 @@ def cmd_omlx_api(args) -> None:
         print(f"\n  {DIM}Schema cached. Use --diff to check for changes.{RESET}")
 
 
+def cmd_realworld(args) -> None:
+    if args.list_tasks:
+        from .realworld.loader import load_all_tasks
+        from .realworld.types import CATEGORY_WEIGHTS
+        tasks = load_all_tasks()
+        cats: dict[str, int] = {}
+        for t in tasks:
+            cats[t.category] = cats.get(t.category, 0) + 1
+        print(f"\nRealworld Benchmark — {len(tasks)} scenarios\n")
+        for cat in sorted(cats):
+            print(f"  {cat:20s} {cats[cat]:3d} tasks  (weight: {CATEGORY_WEIGHTS[cat]}%)")
+        print(f"\n  {'TOTAL':20s} {len(tasks):3d} tasks")
+        return
+
+    from .realworld import run_realworld_benchmark, results_to_record
+    from .benchmark_results import save_result
+
+    rt = _find_runtime(getattr(args, "runtime", None))
+    if not rt:
+        sys.exit(1)
+
+    model = args.model or (rt.models[0] if rt.models else None)
+    if not model:
+        print(f"{RED}No model found on {rt.name}. Use --model to specify one.{RESET}")
+        sys.exit(1)
+
+    categories = args.category.split(",") if args.category else None
+    judge_url = "https://openrouter.ai/api" if args.judge else None
+
+    print_header("Realworld Benchmark")
+    print(f"  {BOLD}Runtime:{RESET}  {rt.name} ({rt.url})")
+    print(f"  {BOLD}Model:{RESET}    {model}")
+    if categories:
+        print(f"  {BOLD}Categories:{RESET} {', '.join(categories)}")
+    if args.judge:
+        print(f"  {BOLD}Judge:{RESET}    {args.judge_model}")
+    print()
+
+    results = run_realworld_benchmark(
+        base_url=rt.url,
+        model=model,
+        runtime_name=rt.name,
+        api_key=rt.api_key,
+        categories=categories,
+        judge_url=judge_url,
+        judge_model=args.judge_model if args.judge else None,
+    )
+
+    record = results_to_record(results, rt.name)
+    path = save_result(record)
+    print(f"\nResults saved to {path}")
+
+    qs = record.quality_scores
+    print(f"\n{'='*60}")
+    print(f"Realworld Benchmark — {record.model}")
+    print(f"{'='*60}")
+    print(f"Overall: {qs['avg_score']:.1%} avg | {qs['pass_rate']:.1%} pass rate | {len(results)} tasks")
+    print(f"\nBy category:")
+    for cat, data in sorted(qs["by_category"].items()):
+        print(f"  {cat:20s} {data['avg_score']:.1%} avg  {data['pass_count']}/{data['total']} pass")
+
+
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
@@ -1996,6 +2068,7 @@ def main() -> None:
         "omlx-status": lambda: cmd_omlx_status(args),
         "omlx-api": lambda: cmd_omlx_api(args),
         "history": lambda: cmd_history(args),
+        "realworld": lambda: cmd_realworld(args),
     }
 
     commands[args.command]()
