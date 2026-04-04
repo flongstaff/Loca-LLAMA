@@ -991,6 +991,44 @@ QUESTIONS: list[SQLQuestion] = _init_questions()
 
 # ── SQL Extraction ──────────────────────────────────────────────────────────
 
+_UNICODE_QUOTE_TABLE = str.maketrans({
+    "\u201c": '"',  # " LEFT DOUBLE QUOTATION MARK
+    "\u201d": '"',  # " RIGHT DOUBLE QUOTATION MARK
+    "\u2018": "'",  # ' LEFT SINGLE QUOTATION MARK
+    "\u2019": "'",  # ' RIGHT SINGLE QUOTATION MARK
+    "\u201a": "'",  # ‚ SINGLE LOW-9 QUOTATION MARK
+    "\u201b": "'",  # ‛ SINGLE HIGH-REVERSED-9 QUOTATION MARK
+    "\u201e": '"',  # „ DOUBLE LOW-9 QUOTATION MARK
+    "\u201f": '"',  # ‟ DOUBLE HIGH-REVERSED-9 QUOTATION MARK
+    "\u2032": "'",  # ′ PRIME
+    "\u2033": '"',  # ″ DOUBLE PRIME
+    "\u00ab": '"',  # « LEFT-POINTING DOUBLE ANGLE QUOTATION MARK
+    "\u00bb": '"',  # » RIGHT-POINTING DOUBLE ANGLE QUOTATION MARK
+    "\u2039": "'",  # ‹ SINGLE LEFT-POINTING ANGLE QUOTATION MARK
+    "\u203a": "'",  # › SINGLE RIGHT-POINTING ANGLE QUOTATION MARK
+    "\uff02": '"',  # ＂ FULLWIDTH QUOTATION MARK
+    "\uff07": "'",  # ＇ FULLWIDTH APOSTROPHE
+})
+
+# Matches backslash-escaped quotes that SQLite doesn't understand.
+# Models sometimes emit \' or \" (C-style) instead of SQLite's '' doubling.
+_BACKSLASH_ESCAPE_RE = re.compile(r"\\(['\"])")
+
+
+def _normalize_sql_quotes(sql: str) -> str:
+    """Normalize unicode quotes and backslash escapes for SQLite compatibility.
+
+    Reasoning-heavy models sometimes emit:
+    1. Curly/smart/fullwidth quotes that SQLite doesn't recognise
+    2. Backslash escapes (\\' or \\") instead of SQLite's '' convention
+
+    Both cause "unrecognized token" errors on otherwise-correct queries.
+    """
+    sql = sql.translate(_UNICODE_QUOTE_TABLE)
+    sql = _BACKSLASH_ESCAPE_RE.sub(r"\1", sql)
+    return sql
+
+
 def extract_sql(text: str) -> str:
     """Extract SQL from model response (markdown fences or raw text)."""
     # Strip thinking tags
@@ -999,14 +1037,14 @@ def extract_sql(text: str) -> str:
     # Try ```sql ... ``` fences first
     matches = re.findall(r"```(?:sql)?\s*\n(.*?)```", text, re.DOTALL)
     if matches:
-        return matches[-1].strip()  # Take last SQL block (most likely the final answer)
+        return _normalize_sql_quotes(matches[-1].strip())  # Take last SQL block (most likely the final answer)
 
     # Try to find SELECT statement
     m = re.search(r"(SELECT\b.+?)(?:;|\Z)", text, re.DOTALL | re.IGNORECASE)
     if m:
-        return m.group(1).strip().rstrip(";") + ";"
+        return _normalize_sql_quotes(m.group(1).strip().rstrip(";") + ";")
 
-    return text.strip()
+    return _normalize_sql_quotes(text.strip())
 
 
 # ── Safe Execution ──────────────────────────────────────────────────────────

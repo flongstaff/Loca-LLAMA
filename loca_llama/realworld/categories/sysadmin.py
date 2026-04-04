@@ -18,6 +18,10 @@ def get_tasks() -> list[RealworldTask]:
             scoring_tier=ScoringTier.HEURISTIC,
             snippet_file="snippets/ansible_packages.yml",
             prompt=textwrap.dedent("""\
+                ```yaml
+                {snippet}
+                ```
+
                 This Ansible playbook has a broken Jinja2 expression. The pip
                 task uses `item.executable | default('pip3')` but on macOS
                 Ventura+ this fails because pip3 might not be in PATH when run
@@ -54,6 +58,10 @@ def get_tasks() -> list[RealworldTask]:
             scoring_tier=ScoringTier.HEURISTIC,
             snippet_file="snippets/ansible_packages.yml",
             prompt=textwrap.dedent("""\
+                ```yaml
+                {snippet}
+                ```
+
                 Add a new task block that installs Rust via rustup with
                 idempotency: skip if already installed, update if outdated.
             """),

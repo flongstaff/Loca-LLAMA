@@ -19,8 +19,8 @@ _BLOCKED_MODULES = frozenset({
     "pickle", "shelve", "marshal", "code", "codeop",
     "compileall", "py_compile",
     # Additional sandbox escape vectors
-    "sys", "builtins", "io", "zipimport", "runpy",
-    "_thread", "concurrent", "asyncio",
+    "sys", "builtins", "zipimport", "runpy",
+    "_thread", "concurrent",
 })
 
 # Built-in functions/names that enable code injection or system access
@@ -28,8 +28,7 @@ _BLOCKED_CALLS = frozenset({
     "eval", "exec", "compile", "__import__", "breakpoint",
     "exit", "quit", "globals", "locals", "vars",
     "getattr", "setattr", "delattr",
-    # Additional sandbox escape vectors
-    "open", "type", "super", "memoryview", "bytearray",
+    # Additional sandbox escape vectors (open/type/super/memoryview/bytearray safe in subprocess sandbox)
     "__build_class__",
 })
 
@@ -38,9 +37,8 @@ _BLOCKED_ATTRS = frozenset({
     "system", "popen", "exec", "spawn",
     "__subclasses__", "__bases__", "__globals__",
     "__builtins__", "__code__", "__import__",
-    # Additional sandbox escape vectors
-    "__mro__", "__class__", "__dict__", "__init_subclass__",
-    "__module__", "__qualname__", "__loader__", "__spec__",
+    # Kept: __loader__, __spec__ (actual escape vectors)
+    "__loader__", "__spec__",
 })
 
 

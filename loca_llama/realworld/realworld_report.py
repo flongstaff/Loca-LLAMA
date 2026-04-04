@@ -605,7 +605,12 @@ def generate_realworld_report(
     # Determine output path
     out = output_path or (REPORTS_DIR / "realworld_report.html")
     out = Path(out)
-    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        fallback = Path("/tmp/claude/loca-llama-reports")
+        fallback.mkdir(parents=True, exist_ok=True)
+        out = fallback / out.name
 
     # Build HTML
     if not model_data:

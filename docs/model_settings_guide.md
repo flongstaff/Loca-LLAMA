@@ -1,4 +1,22 @@
-# oMLX Model Settings Guide
+> **DEPRECATED — DO NOT USE**
+> This document is superseded by `docs/definitive_model_settings.md` (Period 8).
+> Key contradiction: This doc recommends thinking=ON, but P8 benchmarks proved thinking=ON HURTS quality on all Qwen models.
+> Kept for historical reference only.
+
+# ARCHIVED -- Consolidated into definitive_model_settings.md
+
+> **This file has been archived.** All unique content (test profiles, oMLX features, community tips,
+> API commands, unbenchmarked models) has been moved into the "Research Notes" section of
+> [definitive_model_settings.md](definitive_model_settings.md), which is the single source of truth
+> for model settings. This file is kept for reference only. Last consolidated: 2026-04-03.
+
+---
+
+*Original content preserved below for reference.*
+
+---
+
+# oMLX Model Settings Guide (Original)
 
 > Compiled from HuggingFace model cards, Qwen official docs, oMLX release notes,
 > r/LocalLLaMA community threads, and real-world user reports. Last updated: 2026-04-03.

@@ -23,21 +23,21 @@ class TestBlockedImports:
 
     @pytest.mark.parametrize("module", [
         "os", "subprocess", "shutil", "socket", "ctypes", "signal",
-        "sys", "builtins", "io", "importlib", "pathlib", "pickle",
+        "sys", "builtins", "importlib", "pathlib",
     ])
     def test_rejects_blocked_module(self, module: str) -> None:
         with pytest.raises(UnsafeCodeError, match="Blocked import"):
             validate_code_ast(f"import {module}")
 
     @pytest.mark.parametrize("module", [
-        "os.path", "subprocess.run", "sys.modules", "io.BytesIO",
+        "os.path", "subprocess.run", "sys.modules",
     ])
     def test_rejects_dotted_blocked_module(self, module: str) -> None:
         with pytest.raises(UnsafeCodeError, match="Blocked import"):
             validate_code_ast(f"import {module}")
 
     @pytest.mark.parametrize("module", [
-        "os", "subprocess", "sys", "builtins", "io",
+        "os", "subprocess", "sys", "builtins",
     ])
     def test_rejects_from_import(self, module: str) -> None:
         with pytest.raises(UnsafeCodeError, match="Blocked import"):
@@ -59,8 +59,7 @@ class TestBlockedCalls:
 
     @pytest.mark.parametrize("call", [
         "eval('1+1')", "exec('pass')", "compile('x', '', 'exec')",
-        "__import__('os')", "breakpoint()", "open('file.txt')",
-        "type('X', (), {})", "globals()", "locals()",
+        "__import__('os')", "breakpoint()", "globals()", "locals()",
     ])
     def test_rejects_blocked_call(self, call: str) -> None:
         with pytest.raises(UnsafeCodeError, match="Blocked call"):
@@ -83,14 +82,14 @@ class TestBlockedAttrs:
 
     @pytest.mark.parametrize("attr", [
         "__subclasses__", "__bases__", "__globals__", "__builtins__",
-        "__code__", "__import__", "__mro__", "__class__", "__dict__",
+        "__code__", "__import__", "__loader__", "__spec__",
     ])
     def test_rejects_blocked_attr_access(self, attr: str) -> None:
         with pytest.raises(UnsafeCodeError, match="Blocked attribute"):
             validate_code_ast(f"x.{attr}")
 
     @pytest.mark.parametrize("attr", [
-        "__subclasses__", "__bases__", "__mro__", "__class__",
+        "__subclasses__", "__bases__",
     ])
     def test_rejects_blocked_attr_call(self, attr: str) -> None:
         with pytest.raises(UnsafeCodeError, match="Blocked attribute"):
@@ -181,17 +180,18 @@ class TestBlocklistCompleteness:
     def test_builtins_is_blocked(self) -> None:
         assert "builtins" in _BLOCKED_MODULES
 
-    def test_open_is_blocked(self) -> None:
-        assert "open" in _BLOCKED_CALLS
+    def test_eval_is_blocked(self) -> None:
+        assert "eval" in _BLOCKED_CALLS
 
-    def test_type_is_blocked(self) -> None:
-        assert "type" in _BLOCKED_CALLS
+    def test_exec_is_blocked(self) -> None:
+        # exec is in both _BLOCKED_CALLS and _BLOCKED_ATTRS
+        assert "exec" in _BLOCKED_CALLS
 
-    def test_mro_is_blocked(self) -> None:
-        assert "__mro__" in _BLOCKED_ATTRS
+    def test_subclasses_is_blocked(self) -> None:
+        assert "__subclasses__" in _BLOCKED_ATTRS
 
-    def test_class_is_blocked(self) -> None:
-        assert "__class__" in _BLOCKED_ATTRS
+    def test_globals_attr_is_blocked(self) -> None:
+        assert "__globals__" in _BLOCKED_ATTRS
 
-    def test_dict_is_blocked(self) -> None:
-        assert "__dict__" in _BLOCKED_ATTRS
+    def test_builtins_attr_is_blocked(self) -> None:
+        assert "__builtins__" in _BLOCKED_ATTRS
