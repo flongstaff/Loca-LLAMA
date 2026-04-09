@@ -3,21 +3,11 @@ import { escapeHtml } from "./utils.js";
 
 let macData = null;
 
-const LLAMA_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="80" height="80" class="llama-hero">
-  <g fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <ellipse cx="60" cy="72" rx="28" ry="18" fill="var(--accent-subtle)"/>
-    <path d="M48 58 Q44 38 46 22"/><path d="M56 56 Q54 38 52 22"/>
-    <ellipse cx="49" cy="20" rx="8" ry="7" fill="var(--accent-subtle)"/>
-    <path d="M43 14 L40 4 L45 12"/><path d="M55 14 L58 4 L53 12"/>
-    <circle cx="47" cy="19" r="1.5" fill="var(--accent)"/>
-    <path d="M44 23 Q49 26 54 23"/>
-    <line x1="40" y1="86" x2="38" y2="102"/><line x1="50" y1="88" x2="49" y2="102"/>
-    <line x1="70" y1="88" x2="71" y2="102"/><line x1="80" y1="86" x2="82" y2="102"/>
-    <path d="M88 65 Q96 55 92 45"/>
-    <line x1="36" y1="102" x2="40" y2="102"/><line x1="47" y1="102" x2="51" y2="102"/>
-    <line x1="69" y1="102" x2="73" y2="102"/><line x1="80" y1="102" x2="84" y2="102"/>
-  </g>
-</svg>`;
+const LLAMA_ASCII = `  ^__^
+  (oo)\\_______
+  (__)\\       )\\/\\
+      ||----w |
+      ||     ||`;
 
 export async function loadMyMac() {
   const container = document.getElementById("mymac-content");
@@ -58,8 +48,9 @@ function renderHardware(spec) {
   // All dynamic values are escaped via escapeHtml or are numeric properties from our own API
   container.innerHTML = `
     <div class="mymac-hero">
-      ${LLAMA_SVG}
+      <pre class="hero-llama">${LLAMA_ASCII}</pre>
       <div class="mymac-hero-text">
+        <p class="hero-tagline">Your Mac. Your models. No cloud required.</p>
         <h3>${escapeHtml(spec.chip)}</h3>
         <span class="badge comfortable">${escapeHtml(spec.name)}</span>
         <p class="text-muted">${spec.memory_gb} GB unified memory &middot; ${spec.memory_bandwidth_gbs} GB/s bandwidth</p>
