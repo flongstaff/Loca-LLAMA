@@ -102,8 +102,41 @@ export async function loadResults() {
     loaded = true;
     renderAll();
     renderRuntimePills();
+    renderStatsStrip();
   } catch (err) {
     container.innerHTML = `<p class="error-message">Failed to load results: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// ── Stats Strip ────────────────────────────────────────────────────
+
+async function renderStatsStrip() {
+  const strip = document.getElementById("results-stats-strip");
+  if (!strip) return;
+  try {
+    const summary = await api.get("/results/summary");
+    strip.textContent = "";
+    const stats = [
+      { value: summary.model_count, label: "Models" },
+      { value: summary.total_results, label: "Results" },
+      { value: `${summary.best_overall.score}%`, label: "Best Score" },
+      { value: `${summary.fastest.tokens_per_second} t/s`, label: "Fastest" },
+    ];
+    for (const s of stats) {
+      const div = document.createElement("div");
+      div.className = "stat";
+      const val = document.createElement("span");
+      val.className = "stat-value";
+      val.textContent = String(s.value);
+      const lbl = document.createElement("span");
+      lbl.className = "stat-label";
+      lbl.textContent = s.label;
+      div.appendChild(val);
+      div.appendChild(lbl);
+      strip.appendChild(div);
+    }
+  } catch {
+    strip.textContent = "";
   }
 }
 
@@ -215,8 +248,8 @@ function renderLeaderboard() {
     <h3>Model Leaderboard</h3>
     <table id="results-leaderboard-table">
       <thead><tr>
-        <th>Model</th><th>Overall</th><th>Score</th><th>Speed</th>
-        <th>Quality</th><th>Eval</th><th>SQL</th><th>Realworld</th><th>Throughput</th><th>Runtime</th>
+        <th>Model</th><th class="sortable" data-col="1">Overall</th><th>Score</th><th class="sortable" data-col="3">Speed</th>
+        <th class="sortable" data-col="4">Quality</th><th class="sortable" data-col="5">Eval</th><th class="sortable" data-col="6">SQL</th><th class="sortable" data-col="7">Realworld</th><th class="sortable" data-col="8">Throughput</th><th>Runtime</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
@@ -244,6 +277,31 @@ function renderLeaderboard() {
     tr.classList.add("stagger-row");
     tr.style.setProperty("--row-i", i);
   });
+
+  // Sortable column headers
+  const table = document.getElementById("results-leaderboard-table");
+  if (table) {
+    table.querySelectorAll("th.sortable").forEach(th => {
+      th.addEventListener("click", () => {
+        const col = parseInt(th.dataset.col, 10);
+        const isAsc = th.classList.contains("sort-asc");
+        table.querySelectorAll("th.sortable").forEach(h => h.classList.remove("sort-asc", "sort-desc"));
+        th.classList.add(isAsc ? "sort-desc" : "sort-asc");
+        const tbody = table.querySelector("tbody");
+        const dataRows = [...tbody.querySelectorAll("tr:not(.category-header)")];
+        dataRows.sort((a, b) => {
+          const aText = (a.children[col]?.textContent || "").replace(/[^0-9.]/g, "");
+          const bText = (b.children[col]?.textContent || "").replace(/[^0-9.]/g, "");
+          const aVal = parseFloat(aText) || 0;
+          const bVal = parseFloat(bText) || 0;
+          return isAsc ? aVal - bVal : bVal - aVal;
+        });
+        // Remove category headers and re-append sorted rows
+        tbody.querySelectorAll(".category-header").forEach(ch => ch.remove());
+        for (const row of dataRows) tbody.appendChild(row);
+      });
+    });
+  }
 }
 
 // ── Speed Charts ────────────────────────────────────────────────────
@@ -263,7 +321,9 @@ function renderSpeedCharts() {
 
   // Draw after DOM insert
   requestAnimationFrame(() => {
-    const spdData = speedCards.map(sc => ({ label: sc.model.slice(0, 20), value: sc.speed.tokens_per_second }));
+    const spdData = speedCards
+      .sort((a, b) => b.speed.tokens_per_second - a.speed.tokens_per_second)
+      .map(sc => ({ label: sc.model.slice(0, 20), value: sc.speed.tokens_per_second }));
     const spdCanvas = document.getElementById("results-speed-bar");
     if (spdCanvas) {
       const drawSpd = () => drawBarChart(spdCanvas, spdData, { title: "", unit: "", height: 220 });
@@ -272,6 +332,7 @@ function renderSpeedCharts() {
     }
 
     const ttftData = speedCards.filter(sc => sc.speed.ttft_ms > 0)
+      .sort((a, b) => a.speed.ttft_ms - b.speed.ttft_ms)
       .map(sc => ({ label: sc.model.slice(0, 20), value: sc.speed.ttft_ms }));
     const ttftCanvas = document.getElementById("results-ttft-bar");
     if (ttftCanvas && ttftData.length) {

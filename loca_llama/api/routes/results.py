@@ -432,3 +432,53 @@ async def mute_result(filename: str) -> dict[str, Any]:
 async def get_all_meta() -> dict[str, Any]:
     """Get all result metadata."""
     return _load_meta()
+
+
+@router.get("/summary")
+async def get_results_summary() -> dict[str, Any]:
+    """Quick stats for the results dashboard header."""
+    try:
+        cards = load_scorecards()
+    except Exception as exc:
+        logger.error("Failed to load scorecards for summary: %s", exc)
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    # Count result files by type
+    type_counts: dict[str, int] = {}
+    total_files = 0
+    if RESULTS_DIR.exists():
+        for subdir in RESULTS_DIR.iterdir():
+            if subdir.is_dir() and not subdir.name.startswith("_"):
+                count = len(list(subdir.glob("*.json")))
+                type_counts[subdir.name] = count
+                total_files += count
+
+    # Compute best-in-class
+    best_score = 0.0
+    best_score_model = ""
+    fastest = 0.0
+    fastest_model = ""
+
+    for card in cards:
+        if card.overall_score > best_score:
+            best_score = card.overall_score
+            best_score_model = card.model
+        tps = card.speed_data.get("tokens_per_second", 0) if card.speed_data else 0
+        if tps > fastest:
+            fastest = tps
+            fastest_model = card.model
+
+    return {
+        "model_count": len(cards),
+        "total_results": total_files,
+        "type_counts": type_counts,
+        "best_overall": {
+            "score": round(best_score, 1),
+            "model": best_score_model,
+        },
+        "fastest": {
+            "tokens_per_second": round(fastest, 1),
+            "model": fastest_model,
+        },
+        "hardware": detect_hardware_string(),
+    }
