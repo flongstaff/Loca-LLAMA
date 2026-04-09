@@ -4,7 +4,7 @@
  */
 import { api } from "./api.js";
 import { escapeHtml } from "./utils.js";
-import { drawBarChart, drawRadarChart, drawScatterPlot, drawLineChart, drawGroupedBarChart, observeResize } from "./chart.js";
+import { drawBarChart, drawRadarChart, drawScatterPlot, drawLineChart, drawGroupedBarChart, observeResize, getChartPalette } from "./chart.js";
 import { getRuntimeIcon } from "./icons.js";
 
 let scorecards = [];
@@ -351,7 +351,7 @@ function renderModelRadar() {
     if (!canvas) return;
 
     const maxSpeed = Math.max(...scorecards.filter(s => s.speed).map(s => s.speed.tokens_per_second), 1);
-    const palette = ["#6c8cff", "#22c55e", "#f59e0b", "#e91e63", "#00bcd4"];
+    const palette = getChartPalette(5);
 
     const datasets = multi.map((sc, i) => {
       const evalAvg = sc.eval ? Object.values(sc.eval).reduce((a, b) => a + b.score, 0) / Object.values(sc.eval).length : 0;
@@ -801,7 +801,7 @@ async function renderCategoryFingerprints() {
     if (fps.length < 2) { container.textContent = ""; return; }
     const top = fps.slice(0, 6);
     const categories = ["speed", "quality", "eval", "sql", "realworld"];
-    const palette = ["#e07040", "#5ca85c", "#d0a040", "#c44848", "#6a9ec0", "#a07cc0"];
+    const palette = getChartPalette(6);
     container.textContent = "";
     const heading = document.createElement("h3");
     heading.textContent = "Category Fingerprints";
@@ -873,7 +873,7 @@ async function loadModelHistory(modelName, container) {
       requestAnimationFrame(() => {
         const draw = () => drawLineChart(canvas, chartData, {
           title: `${type} (${unit})`, unit: "", height: 160,
-          color: type === "speed" ? "#e07040" : type === "quality" ? "#5ca85c" : "#d0a040",
+          color: type === "speed" ? getChartPalette(3)[0] : type === "quality" ? getChartPalette(3)[1] : getChartPalette(3)[2],
         });
         draw();
         observeResize(canvas, draw);

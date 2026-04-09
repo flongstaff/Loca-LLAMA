@@ -153,13 +153,22 @@ export function drawTimeLabels(ctx, pad, w, h, timestamps, maxSlots, formatFn) {
 
 // ── Chart color palette ──────────────────────────────────────────────
 
-const BAR_PALETTE = [
+const FALLBACK_PALETTE = [
   "#e07040", "#5ca85c", "#d0a040", "#c44848", "#6a9ec0", "#a07cc0", "#c08050", "#5cb0a0",
 ];
 
+/** Read chart palette from CSS custom properties (theme-aware). */
+export function getChartPalette(count = 8) {
+  const style = getComputedStyle(document.documentElement);
+  return Array.from({ length: count }, (_, i) =>
+    style.getPropertyValue(`--chart-${i + 1}`).trim() || FALLBACK_PALETTE[i] || FALLBACK_PALETTE[i % FALLBACK_PALETTE.length]
+  );
+}
+
 function getBarColor(index, customColors) {
   if (customColors && customColors[index]) return customColors[index];
-  return BAR_PALETTE[index % BAR_PALETTE.length];
+  const palette = getChartPalette();
+  return palette[index % palette.length];
 }
 
 // ── Bar Chart ────────────────────────────────────────────────────────
@@ -763,7 +772,7 @@ export function drawScatterPlot(canvas, data, options = {}) {
   }
 
   // Plot points
-  const palette = ["#e07040", "#5ca85c", "#d0a040", "#c44848", "#6a9ec0", "#a07cc0", "#c08050", "#5cb0a0"];
+  const palette = getChartPalette();
   data.forEach((d, i) => {
     const x = pad.left + ((d.x - xMin) / (xMax - xMin)) * w;
     const y = pad.top + h - ((d.y - yMin) / (yMax - yMin)) * h;
