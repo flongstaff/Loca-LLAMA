@@ -4,7 +4,7 @@
  */
 import { api } from "./api.js";
 import { escapeHtml, tierToCssClass, detectHardware } from "./utils.js";
-import { drawBarChart, observeResize } from "./chart.js";
+import { drawBarChart, observeResize, getChartPalette } from "./chart.js";
 
 // ── Shared state ────────────────────────────────────────────────────
 
@@ -712,9 +712,9 @@ function renderCalcChart(data) {
   const chartData = [{
     label: "Required",
     segments: [
-      { label: "Model", value: data.model_size_gb, color: "#e07040" },
-      { label: "KV Cache", value: data.kv_cache_gb, color: "#5ca85c" },
-      { label: "Overhead", value: data.overhead_gb, color: "#d0a040" },
+      { label: "Model", value: data.model_size_gb, color: getChartPalette(3)[0] },
+      { label: "KV Cache", value: data.kv_cache_gb, color: getChartPalette(3)[1] },
+      { label: "Overhead", value: data.overhead_gb, color: getChartPalette(3)[2] },
     ],
   }];
 
@@ -723,7 +723,7 @@ function renderCalcChart(data) {
       chartData.push({
         label: hw.name,
         value: hw.memory_gb,
-        color: hw.headroom_gb >= 8 ? "#5ca85c" : hw.headroom_gb >= 0 ? "#d0a040" : "#c44848",
+        color: hw.headroom_gb >= 8 ? getChartPalette(4)[1] : hw.headroom_gb >= 0 ? getChartPalette(4)[2] : getChartPalette(4)[3],
       });
     }
   }

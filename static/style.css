@@ -2015,9 +2015,9 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
   height: 100%; border-radius: 2px;
   transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.md-tile-fill.bar-high, .md-tile-bar-fill.bar-high { background: var(--success); }
-.md-tile-fill.bar-mid, .md-tile-bar-fill.bar-mid { background: var(--s1); }
-.md-tile-fill.bar-low, .md-tile-bar-fill.bar-low { background: var(--danger); }
+.md-tile-fill.bar-high, .md-tile-bar-fill.bar-high, .md-tile-bar-fill.score-high { background: var(--success); }
+.md-tile-fill.bar-mid, .md-tile-bar-fill.bar-mid, .md-tile-bar-fill.score-mid { background: var(--s1); }
+.md-tile-fill.bar-low, .md-tile-bar-fill.bar-low, .md-tile-bar-fill.score-low { background: var(--danger); }
 
 .md-expand { border-top: 1px solid var(--border-subtle); }
 .md-expand summary {
