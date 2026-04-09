@@ -1,6 +1,9 @@
 """Apple Silicon hardware specifications database."""
 
 import logging
+import os
+import platform
+import re
 import subprocess
 from dataclasses import dataclass
 
@@ -90,24 +93,81 @@ def _sysctl(key: str) -> str:
         return ""
 
 
+def _detect_via_system_profiler() -> tuple[str, int, int] | None:
+    """Fallback detection using system_profiler when sysctl is unavailable.
+
+    Returns (chip_name, memory_gb, cpu_cores) or None.
+    """
+    try:
+        result = subprocess.run(
+            ["system_profiler", "SPHardwareDataType"],
+            capture_output=True, text=True, timeout=10,
+        )
+        text = result.stdout
+        if not text:
+            return None
+
+        # Extract chip name: "Chip: Apple M4 Pro"
+        chip_match = re.search(r"Chip:\s*Apple\s+(.+)", text)
+        if not chip_match:
+            return None
+        chip_name = chip_match.group(1).strip()
+
+        # Extract memory: "Memory: 48 GB"
+        mem_match = re.search(r"Memory:\s*(\d+)\s*GB", text)
+        mem_gb = int(mem_match.group(1)) if mem_match else 0
+
+        # Extract CPU cores: "Total Number of Cores: 12 (10 performance and 2 efficiency)"
+        cores_match = re.search(r"Total Number of Cores:\s*(\d+)", text)
+        cpu_cores = int(cores_match.group(1)) if cores_match else 0
+
+        if not mem_gb:
+            # Try os.sysconf as last resort for memory
+            try:
+                pages = os.sysconf("SC_PHYS_PAGES")
+                page_size = os.sysconf("SC_PAGE_SIZE")
+                mem_gb = round(pages * page_size / (1024 ** 3))
+            except (ValueError, OSError):
+                pass
+
+        if mem_gb:
+            return chip_name, mem_gb, cpu_cores
+        return None
+    except (subprocess.SubprocessError, OSError, TimeoutError) as e:
+        logger.debug("system_profiler fallback failed: %s", e)
+        return None
+
+
 def detect_mac() -> tuple[str, MacSpec] | None:
     """Auto-detect current Mac's Apple Silicon chip and memory.
 
+    Tries sysctl first (fast), falls back to system_profiler if sysctl
+    is blocked by sandbox or unavailable.
+
     Returns (key, MacSpec) matching APPLE_SILICON_SPECS, or None.
     """
+    # Fast path: sysctl
     brand = _sysctl("machdep.cpu.brand_string")  # e.g. "Apple M4 Pro"
-    if not brand.startswith("Apple "):
+    if brand.startswith("Apple "):
+        chip_name = brand.removeprefix("Apple ")
+        mem_raw = _sysctl("hw.memsize")
+        mem_gb = round(int(mem_raw) / (1024 ** 3)) if mem_raw else 0
+        cpu_cores_raw = _sysctl("hw.physicalcpu")
+        cpu_cores = int(cpu_cores_raw) if cpu_cores_raw else 0
+    else:
+        # Fallback: system_profiler (works when sysctl is sandboxed)
+        logger.info("sysctl failed, trying system_profiler fallback")
+        fallback = _detect_via_system_profiler()
+        if fallback is None:
+            # Last resort: check platform to confirm we're on Apple Silicon
+            if platform.machine() != "arm64":
+                return None
+            logger.warning("All detection methods failed on arm64 machine")
+            return None
+        chip_name, mem_gb, cpu_cores = fallback
+
+    if not mem_gb:
         return None
-
-    chip_name = brand.removeprefix("Apple ")  # "M4 Pro"
-
-    mem_raw = _sysctl("hw.memsize")
-    if not mem_raw:
-        return None
-    mem_gb = round(int(mem_raw) / (1024 ** 3))
-
-    cpu_cores_raw = _sysctl("hw.physicalcpu")
-    cpu_cores = int(cpu_cores_raw) if cpu_cores_raw else 0
 
     # Try exact match first (standard key format)
     key = f"{chip_name} {mem_gb}GB"
