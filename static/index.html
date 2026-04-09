@@ -232,13 +232,25 @@
           <div class="page-header">
             <h2>Model Database</h2>
           </div>
-          <div class="controls">
-            <label>Family
-              <select id="family-select"><option value="">All Families</option></select>
-            </label>
+          <div class="filter-pills" id="models-inner-tabs">
+            <button class="pill active" data-models-view="all">All Models</button>
+            <button class="pill" data-models-view="benchmarked">Benchmarked &amp; Tested</button>
           </div>
-          <div id="models-table"></div>
-          <div id="model-detail" class="detail-panel hidden" aria-live="polite"></div>
+          <div id="models-view-all">
+            <div class="controls">
+              <label>Family
+                <select id="family-select"><option value="">All Families</option></select>
+              </label>
+              <button class="btn btn-secondary" id="refresh-hf-btn">Refresh from HuggingFace</button>
+              <span id="refresh-hf-feedback" class="detect-feedback" aria-live="polite"></span>
+            </div>
+            <div id="models-table"></div>
+            <div id="model-detail" class="detail-panel hidden" aria-live="polite"></div>
+          </div>
+          <div id="models-view-benchmarked" class="hidden">
+            <div id="benchmarked-table"></div>
+            <div id="benchmarked-detail" class="detail-panel hidden" aria-live="polite"></div>
+          </div>
         </section>
 
         <section id="tab-local" class="tab-content">

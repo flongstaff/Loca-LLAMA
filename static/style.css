@@ -578,6 +578,14 @@ tr.winner-row td:first-child {
   font-weight: 600;
 }
 
+.badge.badge-sm {
+  font-size: var(--text-xs);
+  padding: 0.15rem 0.4rem;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
 .badge.full-gpu,
 .badge.comfortable    { background: var(--badge-green-bg);  color: var(--badge-green-text); }
 .badge.tight-fit      { background: var(--badge-yellow-bg); color: var(--badge-yellow-text); }
