@@ -102,13 +102,20 @@ function buildStep1(data) {
   const el = document.createElement("div");
   el.className = "welcome-step";
 
+  const llama = document.createElement("pre");
+  llama.className = "hero-llama";
+  llama.style.textAlign = "center";
+  llama.style.marginBottom = "var(--space-3)";
+  llama.textContent = "  ^__^\n  (oo)\\_______\n  (__)\\       )\\/\\\n      ||----w |\n      ||     ||";
+  el.appendChild(llama);
+
   const title = document.createElement("h3");
   title.textContent = "Welcome to loca-llama";
   el.appendChild(title);
 
   const desc = document.createElement("p");
   desc.className = "text-muted";
-  desc.textContent = "Analyze which LLMs your Mac can run — speed benchmarks, quality evals, and VRAM estimation.";
+  desc.textContent = "Your Mac. Your models. No cloud required.";
   el.appendChild(desc);
 
   const hw = data.hardware;

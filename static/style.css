@@ -2118,7 +2118,7 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
 
 /* Small tablet / large phone: 768px */
 @media (max-width: 768px) {
-  .main { padding: var(--space-4); }
+  .shell-main { padding: var(--space-4); }
   .controls { flex-direction: column; align-items: stretch; }
   .controls label { width: 100%; }
   .controls select, .controls input { width: 100%; }
@@ -2190,8 +2190,7 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
 .welcome-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
 .welcome-dot.active { background: var(--accent); }
 
-.welcome-step { display: none; }
-.welcome-step.active { display: block; }
+.welcome-step { animation: fadeIn 0.2s ease; }
 
 .welcome-quickstart-row {
   display: flex; gap: var(--space-3); margin-bottom: var(--space-2);

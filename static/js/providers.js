@@ -61,7 +61,7 @@ function renderProviderPills(container) {
 
     const count = document.createElement("span");
     count.className = "provider-count";
-    count.textContent = String(p.model_count);
+    count.textContent = p.model_count === 1 ? "1 model" : `${p.model_count} models`;
 
     pill.append(avatar, name, dot, count);
     container.appendChild(pill);
