@@ -378,5 +378,23 @@ def recommend_models(
                 recommendations.append(result)
                 seen_models.add(model.name)
 
-    recommendations.sort(key=lambda r: r.model.params_billion, reverse=True)
+    # Load benchmark scorecards for quality-based ranking
+    scores = _load_benchmark_scores()
+
+    def _sort_key(r: ModelEstimate) -> tuple[int, float, float]:
+        score = scores.get(r.model.name, 0.0)
+        has_score = 0 if score > 0 else 1
+        return (has_score, -score, -r.model.params_billion)
+
+    recommendations.sort(key=_sort_key)
     return recommendations[:top_n]
+
+
+def _load_benchmark_scores() -> dict[str, float]:
+    """Load overall_score from benchmark scorecards, keyed by model name."""
+    try:
+        from loca_llama.unified_report import load_scorecards
+        cards = load_scorecards(limit=200)
+        return {card.model: card.overall_score for card in cards if card.overall_score > 0}
+    except Exception:
+        return {}

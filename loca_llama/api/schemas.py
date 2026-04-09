@@ -166,6 +166,7 @@ class RecommendItem(BaseModel):
     offload_pct: float | None
     context_length: int
     max_context_k: str
+    benchmark_score: float | None = None
 
 
 class RecommendResponse(BaseModel):
