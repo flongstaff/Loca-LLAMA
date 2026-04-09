@@ -6,7 +6,6 @@ import { initModels } from "./models.js";
 import { initLocal } from "./local.js";
 import { initHub } from "./hub.js";
 import { initBenchmark } from "./benchmark.js";
-import { initMemory } from "./memory.js";
 import { initCalculator } from "./calculator.js";
 import { initRecommend } from "./recommend.js";
 import { initResults } from "./results.js";
@@ -29,7 +28,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initHub();
   initBenchmark();
   initResults();
-  initMemory();
   initCalculator();
   initRecommend();
   initSettings();
