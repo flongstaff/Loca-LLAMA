@@ -94,7 +94,11 @@ def _call_judge(
     """POST *prompt* to the judge endpoint and return the assistant message.
 
     Sends a non-streaming chat completion request.
+    Routes to Claude Code CLI when judge_url is 'cli://claude'.
     """
+    if judge_url == "cli://claude":
+        return _call_claude_code(prompt, judge_model)
+
     url = f"{judge_url.rstrip('/')}/v1/chat/completions"
     payload = json.dumps({
         "model": judge_model,
@@ -113,6 +117,33 @@ def _call_judge(
         data = json.loads(resp.read().decode())
 
     return data["choices"][0]["message"]["content"]
+
+
+def _call_claude_code(prompt: str, model: str = "claude-sonnet-4-6") -> str:
+    """Call the Claude Code CLI as a judge subprocess.
+
+    Uses the user's existing Claude Code subscription — no API key needed.
+    """
+    import subprocess
+
+    cmd = [
+        "claude",
+        "-p", prompt,
+        "--output-format", "text",
+        "--model", model,
+    ]
+
+    result = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    if result.returncode != 0:
+        raise RuntimeError(f"Claude Code CLI failed: {result.stderr[:200]}")
+
+    return result.stdout.strip()
 
 
 # ---------------------------------------------------------------------------
