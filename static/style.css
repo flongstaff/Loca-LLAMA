@@ -62,6 +62,8 @@
   --radius: 6px;
   --radius-lg: 10px;
 
+  --topbar-h: 38px;
+
   --transition-fast: 0.15s ease;
   --transition: 0.25s ease;
 
@@ -173,7 +175,7 @@ body {
 
 .shell {
   display: grid;
-  grid-template-rows: 38px 1fr;
+  grid-template-rows: var(--topbar-h, 38px) 1fr auto;
   height: 100vh;
   overflow: hidden;
 }
@@ -321,6 +323,13 @@ body {
   background: var(--accent-subtle);
 }
 
+.sidebar hr {
+  width: 24px;
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: var(--space-1) 0;
+}
+
 .sidebar-btn.active::before {
   content: '';
   position: absolute;
@@ -334,7 +343,7 @@ body {
 
 /* ── Main Content ───────────────────────────────────────────────────── */
 
-.main {
+.shell-main {
   overflow-y: auto;
   overflow-x: hidden;
   padding: var(--space-5) var(--space-6);
@@ -1228,7 +1237,7 @@ tr.clickable-row.active-row {
     grid-template-columns: 40px 1fr;
   }
 
-  .main {
+  .shell-main {
     padding: var(--space-4);
   }
 
@@ -1272,6 +1281,14 @@ tr.clickable-row.active-row {
     border-bottom: 1px solid var(--border);
     overflow-x: auto;
     padding: 0 var(--space-2);
+  }
+
+  .sidebar hr {
+    width: 1px;
+    height: 20px;
+    border: none;
+    border-left: 1px solid var(--border);
+    margin: 0 var(--space-1);
   }
 
   .sidebar-btn.active::before {
