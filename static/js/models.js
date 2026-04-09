@@ -246,4 +246,40 @@ export function initModels() {
       switchModelsView(pill.dataset.modelsView);
     });
   });
+
+  // Refresh from HuggingFace
+  const refreshBtn = document.getElementById("refresh-hf-btn");
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", refreshFromHuggingFace);
+  }
+}
+
+async function refreshFromHuggingFace() {
+  const btn = document.getElementById("refresh-hf-btn");
+  const feedback = document.getElementById("refresh-hf-feedback");
+  if (!btn) return;
+
+  btn.disabled = true;
+  btn.textContent = "Refreshing...";
+  if (feedback) feedback.textContent = "";
+
+  try {
+    const data = await api.post("/models/refresh");
+    const count = data.added || 0;
+    if (feedback) {
+      feedback.textContent = count > 0
+        ? `Added ${count} new model${count !== 1 ? "s" : ""}`
+        : "Already up to date";
+      feedback.className = "detect-feedback success";
+    }
+    if (count > 0) loadModels("");
+  } catch (err) {
+    if (feedback) {
+      feedback.textContent = err.message;
+      feedback.className = "detect-feedback error";
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Refresh from HuggingFace";
+  }
 }

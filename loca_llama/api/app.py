@@ -27,6 +27,14 @@ STATIC_DIR = Path(__file__).resolve().parent.parent.parent / "static"
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage application lifecycle — start/stop MemoryMonitor."""
     state: AppState = app.state.app_state
+    # Load HuggingFace model cache on startup
+    try:
+        from loca_llama.models import load_hf_models
+        count = load_hf_models()
+        if count:
+            logger.info("Loaded %d HuggingFace models from cache", count)
+    except Exception as exc:
+        logger.warning("Failed to load HF models cache: %s", exc)
     logger.info("Starting MemoryMonitor (interval=%.1fs)", state.memory_monitor.interval)
     state.memory_monitor.start()
     try:
