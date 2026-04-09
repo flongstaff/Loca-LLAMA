@@ -1036,10 +1036,3 @@ function heatCellClass(ratio) {
   if (ratio >= 0.5) return "cell-partial";
   return "cell-fail";
 }
-
-function heatCellClass(ratio) {
-  if (ratio >= 0.9) return "cell-pass";
-  if (ratio >= 0.7) return "cell-good";
-  if (ratio >= 0.5) return "cell-partial";
-  return "cell-fail";
-}
