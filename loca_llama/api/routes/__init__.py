@@ -20,6 +20,10 @@ from .templates import router as templates_router
 from .throughput_routes import router as throughput_router
 from .calculator import router as calculator_router
 from .omlx import router as omlx_router
+from .providers import router as providers_router
+from .judge import router as judge_router
+from .export import router as export_router
+from .author import router as author_router
 
 all_routers = [
     hardware_router,
@@ -40,4 +44,8 @@ all_routers = [
     recommend_router,
     results_router,
     omlx_router,
+    providers_router,
+    judge_router,
+    export_router,
+    author_router,
 ]
