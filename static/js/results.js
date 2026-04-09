@@ -4,7 +4,7 @@
  */
 import { api } from "./api.js";
 import { escapeHtml } from "./utils.js";
-import { drawBarChart, drawRadarChart, drawScatterPlot, observeResize } from "./chart.js";
+import { drawBarChart, drawRadarChart, drawScatterPlot, drawLineChart, drawGroupedBarChart, observeResize } from "./chart.js";
 import { getRuntimeIcon } from "./icons.js";
 
 let scorecards = [];
@@ -59,6 +59,24 @@ export function initResults() {
       if (tab) tab.click();
     }
   });
+
+  // Export dropdown
+  const exportBtn = document.getElementById("results-export-btn");
+  const exportMenu = document.getElementById("results-export-menu");
+  if (exportBtn && exportMenu) {
+    exportBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      exportMenu.classList.toggle("hidden");
+    });
+    document.addEventListener("click", () => exportMenu.classList.add("hidden"));
+    exportMenu.querySelectorAll(".export-option").forEach(opt => {
+      opt.addEventListener("click", (e) => {
+        e.stopPropagation();
+        exportMenu.classList.add("hidden");
+        handleExport(opt.dataset.format);
+      });
+    });
+  }
 }
 
 export async function loadResults() {
@@ -117,6 +135,7 @@ function renderAll() {
   renderEvalSection();
   renderSqlHeatmap();
   renderModelRadar();
+  renderCategoryFingerprints();
   renderModelDetails();
 }
 
@@ -143,36 +162,50 @@ function renderLeaderboard() {
     groups[cat].push(sc);
   }
 
+  // Precompute max values for relative scoring
+  const maxSpeed = Math.max(...scorecards.filter(s => s.speed).map(s => s.speed.tokens_per_second), 1);
+  const maxTp = Math.max(...scorecards.filter(s => s.throughput).map(s => s.throughput.throughput_tps || s.throughput.tokens_per_second || 1), 1);
+
   let rows = "";
   const catOrder = ["Cloud API", "Local (Large)", "Local (Medium)", "Local (Small)", "Local"];
   for (const cat of catOrder) {
     const cards = groups[cat];
     if (!cards) continue;
-    rows += `<tr class="category-header"><td colspan="7">${escapeHtml(cat)}</td></tr>\n`;
+    rows += `<tr class="category-header"><td colspan="10">${escapeHtml(cat)}<span class="cat-count">${cards.length} model${cards.length !== 1 ? "s" : ""}</span></td></tr>\n`;
+    const maxScore = Math.max(...cards.map(c => c.overall_score), 1);
     let rank = 0;
     for (const sc of cards) {
       rank++;
       const icon = getRuntimeIcon(sc.runtime);
-      const spd = sc.speed ? `${sc.speed.tokens_per_second} t/s` : "—";
-      const spdCls = sc.speed ? scoreClass(sc.speed.tokens_per_second / Math.max(...scorecards.filter(s => s.speed).map(s => s.speed.tokens_per_second), 1)) : "na";
-      const qual = sc.quality ? `${(sc.quality.pass_rate * 100).toFixed(0)}%` : "—";
-      const qualCls = sc.quality ? scoreClass(sc.quality.pass_rate) : "na";
+
+      // Build metric pills with score classes
+      const metric = (val, cls) => `<span class="lb-metric ${cls}">${val}</span>`;
+      const spd = sc.speed ? metric(`${sc.speed.tokens_per_second} t/s`, scoreClass(sc.speed.tokens_per_second / maxSpeed)) : metric("—", "na");
+      const qual = sc.quality ? metric(`${(sc.quality.pass_rate * 100).toFixed(0)}%`, scoreClass(sc.quality.pass_rate)) : metric("—", "na");
       const evalBenches = sc.eval ? Object.values(sc.eval) : [];
       const evalAvg = evalBenches.length ? evalBenches.reduce((a, b) => a + b.score, 0) / evalBenches.length : -1;
-      const evalStr = evalAvg >= 0 ? `${(evalAvg * 100).toFixed(0)}%` : "—";
-      const evalCls = evalAvg >= 0 ? scoreClass(evalAvg) : "na";
-      const sqlStr = sc.sql ? `${sc.sql.total_pass}/${sc.sql.total_questions}` : "—";
-      const sqlCls = sc.sql ? scoreClass(sc.sql.pass_rate) : "na";
-      const oCls = scoreClass(sc.overall_score / 100);
-      const badge = sc === scorecards[0] ? " ★" : "";
+      const evalPill = evalAvg >= 0 ? metric(`${(evalAvg * 100).toFixed(0)}%`, scoreClass(evalAvg)) : metric("—", "na");
+      const sqlPill = sc.sql ? metric(`${sc.sql.total_pass}/${sc.sql.total_questions}`, scoreClass(sc.sql.pass_rate)) : metric("—", "na");
+      const rwPill = sc.realworld ? metric(`${(sc.realworld.pass_rate * 100).toFixed(0)}%`, scoreClass(sc.realworld.pass_rate)) : metric("—", "na");
+      const tpVal = sc.throughput ? (sc.throughput.throughput_tps || sc.throughput.tokens_per_second || 0) : 0;
+      const tpPill = sc.throughput ? metric(`${tpVal.toFixed(0)} t/s`, scoreClass(tpVal / maxTp)) : metric("—", "na");
 
-      rows += `<tr data-model="${escapeHtml(sc.model)}" data-runtime="${escapeHtml(sc.runtime || "")}" data-category="${escapeHtml(cat)}">
-        <td class="model-name"><span class="rank-number">#${rank}</span> ${icon}${escapeHtml(sc.model.slice(0, 45))}${badge}</td>
-        <td class="${oCls}"><strong>${sc.overall_score.toFixed(0)}</strong></td>
-        <td class="${spdCls}">${spd}</td>
-        <td class="${qualCls}">${qual}</td>
-        <td class="${evalCls}">${evalStr}</td>
-        <td class="${sqlCls}">${sqlStr}</td>
+      // Rank & row styling
+      const rankCls = rank === 1 ? "lb-rank-1" : rank === 2 ? "lb-rank-2" : rank === 3 ? "lb-rank-3" : "lb-rank-n";
+      const rowCls = rank === 1 ? "lb-winner" : rank === 2 ? "lb-row-2" : rank === 3 ? "lb-row-3" : "lb-row-rest";
+      const barPct = (sc.overall_score / maxScore * 100).toFixed(1);
+      const barColor = sc.overall_score >= 70 ? "bar-high" : sc.overall_score >= 40 ? "bar-mid" : "bar-low";
+
+      rows += `<tr class="${rowCls}" style="--row-i:${rank - 1}" data-model="${escapeHtml(sc.model)}" data-runtime="${escapeHtml(sc.runtime || "")}" data-category="${escapeHtml(cat)}">
+        <td class="model-name"><span class="lb-rank ${rankCls}">#${rank}</span> ${icon}${escapeHtml(sc.model)}</td>
+        <td><span class="lb-overall">${sc.overall_score.toFixed(0)}</span></td>
+        <td class="lb-bar-cell"><div class="lb-bar-track"><div class="lb-bar-fill ${barColor}" style="width:${barPct}%"></div></div></td>
+        <td>${spd}</td>
+        <td>${qual}</td>
+        <td>${evalPill}</td>
+        <td>${sqlPill}</td>
+        <td>${rwPill}</td>
+        <td>${tpPill}</td>
         <td class="text-muted">${escapeHtml(sc.runtime || "")}</td>
       </tr>\n`;
     }
@@ -182,8 +215,8 @@ function renderLeaderboard() {
     <h3>Model Leaderboard</h3>
     <table id="results-leaderboard-table">
       <thead><tr>
-        <th>Model</th><th>Overall</th><th>Speed</th>
-        <th>Quality</th><th>Eval</th><th>SQL</th><th>Runtime</th>
+        <th>Model</th><th>Overall</th><th>Score</th><th>Speed</th>
+        <th>Quality</th><th>Eval</th><th>SQL</th><th>Realworld</th><th>Throughput</th><th>Runtime</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
@@ -192,7 +225,7 @@ function renderLeaderboard() {
   requestAnimationFrame(() => {
     const table = document.getElementById("results-leaderboard-table");
     if (!table) return;
-    for (const colIdx of [1, 2, 3, 4, 5]) {
+    for (const colIdx of [1, 3, 4, 5, 6, 7, 8]) {
       let bestVal = -Infinity;
       let bestTd = null;
       table.querySelectorAll("tbody tr:not(.category-header)").forEach(tr => {
@@ -254,7 +287,12 @@ function renderSpeedCharts() {
 function renderSpeedQualityScatter() {
   const container = document.getElementById("results-scatter-chart");
   if (!container) return;
-  const both = scorecards.filter(sc => sc.speed && sc.speed.tokens_per_second > 0 && sc.quality && sc.quality.pass_rate > 0);
+  const both = scorecards.filter(sc => {
+    if (!sc.speed || sc.speed.tokens_per_second <= 0) return false;
+    const evalBenches = sc.eval ? Object.values(sc.eval) : [];
+    const evalAvg = evalBenches.length ? evalBenches.reduce((a, b) => a + b.score, 0) / evalBenches.length : -1;
+    return (sc.quality && sc.quality.pass_rate > 0) || evalAvg > 0 || (sc.realworld && sc.realworld.pass_rate > 0);
+  });
   if (both.length < 2) { container.innerHTML = ""; return; }
 
   container.innerHTML = `
@@ -264,11 +302,21 @@ function renderSpeedQualityScatter() {
   requestAnimationFrame(() => {
     const canvas = document.getElementById("results-scatter-canvas");
     if (canvas) {
-      const scatterData = both.map(sc => ({
-        label: sc.model.slice(0, 20),
-        x: sc.speed.tokens_per_second,
-        y: sc.quality.pass_rate,
-      }));
+      const scatterData = both.map(sc => {
+        const evalBenches = sc.eval ? Object.values(sc.eval) : [];
+        const evalAvg = evalBenches.length ? evalBenches.reduce((a, b) => a + b.score, 0) / evalBenches.length : -1;
+        const qualVal = sc.quality && sc.quality.pass_rate > 0
+          ? sc.quality.pass_rate
+          : evalAvg > 0
+            ? evalAvg
+            : (sc.realworld ? sc.realworld.pass_rate : 0);
+        return {
+          label: sc.model.slice(0, 20),
+          x: sc.speed.tokens_per_second,
+          y: qualVal,
+          size: 8,
+        };
+      });
       const opts = { title: "", xLabel: "Tokens/sec", yLabel: "Quality Pass Rate", height: 350 };
       const draw = () => drawScatterPlot(canvas, scatterData, opts);
       draw();
@@ -356,12 +404,13 @@ function renderQualityHeatmap() {
       const runnable = t.runnable || 0;
       const contains = t.contains || 0;
       let cls, tip;
-      if (runnable === 1.0) { cls = "cell-pass"; tip = "pass (runnable)"; }
-      else if (contains >= 0.8) { cls = "cell-pass"; tip = `pass (${(contains * 100).toFixed(0)}%)`; }
-      else if (contains >= 0.5) { cls = "cell-partial"; tip = `partial (${(contains * 100).toFixed(0)}%)`; }
-      else { cls = "cell-fail"; tip = "fail"; }
+      let label;
+      if (runnable === 1.0) { cls = "cell-pass"; tip = "pass (runnable)"; label = "\u2713"; }
+      else if (contains >= 0.8) { cls = "cell-pass"; tip = `pass (${(contains * 100).toFixed(0)}%)`; label = "\u2713"; }
+      else if (contains >= 0.5) { cls = "cell-partial"; tip = `partial (${(contains * 100).toFixed(0)}%)`; label = "\u00b7"; }
+      else { cls = "cell-fail"; tip = "fail"; label = "\u2717"; }
       if (t.tps > 0) tip += ` | ${t.tps.toFixed(1)} tok/s`;
-      cells += `<td class="${cls}" title="${escapeHtml(sc.model + ': ' + name + ' — ' + tip)}"></td>`;
+      cells += `<td class="${cls}" title="${escapeHtml(sc.model + ': ' + name + ' — ' + tip)}">${label}</td>`;
     }
     const pr = sc.quality.pass_rate || 0;
     const prCls = scoreClass(pr);
@@ -512,7 +561,8 @@ function renderSqlHeatmap() {
       let tip = `Q${q.id}: ${status}`;
       if (retries > 0) tip += ` (${retries} retries)`;
       if (result.tps) tip += ` | ${result.tps.toFixed(1)} tok/s`;
-      cells += `<td class="cell-${status}" title="${escapeHtml(sc.model + ' — ' + tip)}"></td>`;
+      const statusLabel = status === "pass" ? "\u2713" : status === "fail" ? "\u2717" : "!";
+      cells += `<td class="cell-${status}" title="${escapeHtml(sc.model + ' — ' + tip)}">${statusLabel}</td>`;
     }
     const pr = sc.sql.pass_rate || 0;
     const prCls = scoreClass(pr);
@@ -573,36 +623,122 @@ function renderModelDetails() {
   const container = document.getElementById("results-model-details");
   if (!container || scorecards.length === 0) { if (container) container.innerHTML = ""; return; }
 
-  let html = "<h3>Model Details</h3>";
+  container.textContent = "";
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Model Details";
+  container.appendChild(heading);
+
+  const grid = document.createElement("div");
+  grid.className = "md-grid";
+  container.appendChild(grid);
+
   for (const sc of scorecards) {
-    const oCls = scoreClass(sc.overall_score / 100);
-    let body = `<p><strong>Runtime:</strong> ${escapeHtml(sc.runtime || "unknown")} &middot; <strong>Hardware:</strong> ${escapeHtml(sc.hardware || "unknown")}</p>`;
+    const card = document.createElement("div");
+    card.className = "md-card";
+    card.dataset.model = sc.model;
+    card.dataset.runtime = sc.runtime || "";
+
+    // Header
+    const header = document.createElement("div");
+    header.className = "md-header";
+
+    const badge = document.createElement("div");
+    badge.className = `md-score-badge ${scoreClass(sc.overall_score / 100)}`;
+    badge.textContent = sc.overall_score.toFixed(0);
+    header.appendChild(badge);
+
+    const info = document.createElement("div");
+    info.className = "md-info";
+    const nameEl = document.createElement("div");
+    nameEl.className = "md-name";
+    nameEl.textContent = sc.model;
+    const metaEl = document.createElement("div");
+    metaEl.className = "md-meta text-muted text-sm";
+    const parts = [];
+    if (sc.runtime) parts.push(sc.runtime);
+    if (sc.hardware) parts.push(sc.hardware);
+    metaEl.textContent = parts.join(" · ");
+    info.appendChild(nameEl);
+    info.appendChild(metaEl);
+    header.appendChild(info);
+    card.appendChild(header);
+
+    // Tiles
+    const tiles = document.createElement("div");
+    tiles.className = "md-tiles";
+
+    function makeTile(label, value, ratio) {
+      const tile = document.createElement("div");
+      tile.className = "md-tile";
+      const lbl = document.createElement("div");
+      lbl.className = "md-tile-label text-muted text-sm";
+      lbl.textContent = label;
+      const val = document.createElement("div");
+      val.className = "md-tile-value";
+      val.textContent = value;
+      tile.appendChild(lbl);
+      tile.appendChild(val);
+      if (ratio !== undefined && ratio >= 0) {
+        const track = document.createElement("div");
+        track.className = "md-tile-bar-track";
+        const fill = document.createElement("div");
+        fill.className = `md-tile-bar-fill ${scoreClass(ratio)}`;
+        fill.style.width = `${Math.min(ratio * 100, 100).toFixed(1)}%`;
+        track.appendChild(fill);
+        tile.appendChild(track);
+      }
+      return tile;
+    }
 
     if (sc.speed) {
-      body += `<p><strong>Speed:</strong> ${sc.speed.tokens_per_second} tok/s, TTFT: ${sc.speed.ttft_ms.toFixed(0)} ms</p>`;
+      tiles.appendChild(makeTile("Speed", `${sc.speed.tokens_per_second} t/s`, sc.speed.tokens_per_second / Math.max(...scorecards.filter(s => s.speed).map(s => s.speed.tokens_per_second), 1)));
+      if (sc.speed.ttft_ms > 0) tiles.appendChild(makeTile("TTFT", `${sc.speed.ttft_ms.toFixed(0)} ms`, undefined));
     }
     if (sc.quality) {
-      body += `<p><strong>Quality:</strong> ${(sc.quality.pass_rate * 100).toFixed(0)}% pass rate (${sc.quality.tasks?.length || 0} tasks)</p>`;
-    }
-    if (sc.eval) {
-      const benchmarks = Object.entries(sc.eval).map(([k, v]) => `${k}: ${(v.score * 100).toFixed(0)}%`).join(", ");
-      body += `<p><strong>Eval:</strong> ${benchmarks}</p>`;
+      tiles.appendChild(makeTile("Quality", `${(sc.quality.pass_rate * 100).toFixed(0)}%`, sc.quality.pass_rate));
     }
     if (sc.sql) {
-      body += `<p><strong>SQL:</strong> ${sc.sql.total_pass}/${sc.sql.total_questions} (${(sc.sql.pass_rate * 100).toFixed(0)}%)</p>`;
+      tiles.appendChild(makeTile("SQL", `${sc.sql.total_pass}/${sc.sql.total_questions}`, sc.sql.pass_rate));
+    }
+    if (sc.realworld) {
+      tiles.appendChild(makeTile("Realworld", `${(sc.realworld.pass_rate * 100).toFixed(0)}%`, sc.realworld.pass_rate));
+    }
+    if (sc.throughput) {
+      const tpVal = sc.throughput.throughput_tps || sc.throughput.tokens_per_second || 0;
+      tiles.appendChild(makeTile("Throughput", `${tpVal.toFixed(0)} t/s`, undefined));
     }
 
-    html += `
-      <details class="model-card">
-        <summary>
-          <span class="model-name">${escapeHtml(sc.model)}</span>
-          <span class="${oCls}">Score: ${sc.overall_score.toFixed(0)}</span>
-          <span class="runtime-label">${escapeHtml(sc.runtime || "")}</span>
-        </summary>
-        <div class="card-body">${body}</div>
-      </details>`;
+    card.appendChild(tiles);
+
+    // Optional eval breakdown
+    if (sc.eval && Object.keys(sc.eval).length > 0) {
+      const details = document.createElement("details");
+      details.className = "md-eval-details";
+      const summary = document.createElement("summary");
+      summary.className = "text-sm text-muted";
+      summary.textContent = "Eval breakdown";
+      details.appendChild(summary);
+      const evalList = document.createElement("div");
+      evalList.className = "md-eval-list text-sm";
+      for (const [k, v] of Object.entries(sc.eval)) {
+        const row = document.createElement("div");
+        row.className = "md-eval-row";
+        const kEl = document.createElement("span");
+        kEl.textContent = k;
+        const vEl = document.createElement("span");
+        vEl.className = scoreClass(v.score);
+        vEl.textContent = `${(v.score * 100).toFixed(0)}%`;
+        row.appendChild(kEl);
+        row.appendChild(vEl);
+        evalList.appendChild(row);
+      }
+      details.appendChild(evalList);
+      card.appendChild(details);
+    }
+
+    grid.appendChild(card);
   }
-  container.innerHTML = html;
 }
 
 // ── Filter ──────────────────────────────────────────────────────────
@@ -654,10 +790,155 @@ function applyFilters() {
   }
 }
 
+// ── Category Fingerprints ───────────────────────────────────────────
+
+async function renderCategoryFingerprints() {
+  const container = document.getElementById("results-fingerprints");
+  if (!container) return;
+  try {
+    const data = await api.get("/results/analytics/fingerprints");
+    const fps = data.fingerprints || [];
+    if (fps.length < 2) { container.textContent = ""; return; }
+    const top = fps.slice(0, 6);
+    const categories = ["speed", "quality", "eval", "sql", "realworld"];
+    const palette = ["#e07040", "#5ca85c", "#d0a040", "#c44848", "#6a9ec0", "#a07cc0"];
+    container.textContent = "";
+    const heading = document.createElement("h3");
+    heading.textContent = "Category Fingerprints";
+    container.appendChild(heading);
+    const chartBox = document.createElement("div");
+    chartBox.className = "chart-box";
+    const canvas = document.createElement("canvas");
+    chartBox.appendChild(canvas);
+    container.appendChild(chartBox);
+    requestAnimationFrame(() => {
+      const datasets = top.map((fp, i) => ({
+        label: fp.model.slice(0, 18),
+        values: categories.map(c => Math.min(fp.fingerprint[c] || 0, 1.0)),
+        color: palette[i % palette.length],
+      }));
+      const chartData = { labels: categories.map(c => c.charAt(0).toUpperCase() + c.slice(1)), datasets };
+      const draw = () => drawGroupedBarChart(canvas, chartData, { title: "", unit: "", height: 240, maxValue: 1.05 });
+      draw();
+      observeResize(canvas, draw);
+    });
+    // History section
+    const histContainer = document.getElementById("results-history");
+    if (histContainer) {
+      histContainer.textContent = "";
+      const hHeading = document.createElement("h3");
+      hHeading.textContent = "Model History";
+      histContainer.appendChild(hHeading);
+      const hDesc = document.createElement("p");
+      hDesc.className = "text-muted text-sm";
+      hDesc.textContent = "Click a model to view its benchmark history over time.";
+      histContainer.appendChild(hDesc);
+      const pillRow = document.createElement("div");
+      pillRow.className = "filter-pills mt-2";
+      for (const fp of top) {
+        const pill = document.createElement("button");
+        pill.className = "pill";
+        pill.textContent = fp.model.slice(0, 20);
+        pill.addEventListener("click", () => loadModelHistory(fp.model, histContainer));
+        pillRow.appendChild(pill);
+      }
+      histContainer.appendChild(pillRow);
+    }
+  } catch { container.textContent = ""; }
+}
+
+async function loadModelHistory(modelName, container) {
+  const existing = container.querySelector(".history-chart-box");
+  if (existing) existing.remove();
+  try {
+    const data = await api.get(`/results/analytics/history/${encodeURIComponent(modelName)}`);
+    const history = data.history || {};
+    const types = Object.keys(history);
+    if (types.length === 0) return;
+    const box = document.createElement("div");
+    box.className = "history-chart-box mt-3";
+    const title = document.createElement("h4");
+    title.textContent = modelName;
+    box.appendChild(title);
+    for (const type of types) {
+      const entries = history[type];
+      if (!entries || entries.length < 2) continue;
+      const chartWrap = document.createElement("div");
+      chartWrap.className = "chart-box mt-2";
+      const canvas = document.createElement("canvas");
+      chartWrap.appendChild(canvas);
+      box.appendChild(chartWrap);
+      const chartData = entries.map(e => ({ label: e.date, value: e.value }));
+      const unit = entries[0]?.label || "";
+      requestAnimationFrame(() => {
+        const draw = () => drawLineChart(canvas, chartData, {
+          title: `${type} (${unit})`, unit: "", height: 160,
+          color: type === "speed" ? "#e07040" : type === "quality" ? "#5ca85c" : "#d0a040",
+        });
+        draw();
+        observeResize(canvas, draw);
+      });
+    }
+    container.appendChild(box);
+  } catch { /* silent */ }
+}
+
+// ── Export ──────────────────────────────────────────────────────────
+
+async function handleExport(format) {
+  try {
+    if (format === "html") {
+      const resp = await api.post("/export/html", {});
+      if (resp.html) {
+        const blob = new Blob([resp.html], { type: "text/html" });
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank");
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+    } else if (format === "json") {
+      const resp = await api.post("/export/json", {});
+      const blob = new Blob([JSON.stringify(resp, null, 2)], { type: "application/json" });
+      downloadBlob(blob, "loca-llama-results.json");
+    } else if (format === "csv") {
+      const resp = await api.post("/export/csv", {});
+      if (resp.csv) {
+        const blob = new Blob([resp.csv], { type: "text/csv" });
+        downloadBlob(blob, "loca-llama-results.csv");
+      }
+    } else if (format === "realworld") {
+      const resp = await api.post("/export/realworld", {});
+      if (resp.html) {
+        const blob = new Blob([resp.html], { type: "text/html" });
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank");
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+    }
+  } catch (err) { console.error("Export failed:", err); }
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────
 
 function scoreClass(ratio) {
   if (ratio >= 0.8) return "score-high";
   if (ratio >= 0.5) return "score-mid";
   return "score-low";
+}
+
+function heatCellClass(ratio) {
+  if (ratio >= 0.9) return "cell-pass";
+  if (ratio >= 0.7) return "cell-good";
+  if (ratio >= 0.5) return "cell-partial";
+  return "cell-fail";
 }

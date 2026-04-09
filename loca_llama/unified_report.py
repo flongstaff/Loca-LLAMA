@@ -206,6 +206,50 @@ def compute_overall_score(card: ModelScorecard, all_cards: list[ModelScorecard])
     return (total / available_weight) * 100
 
 
+def compute_category_fingerprint(
+    card: ModelScorecard,
+    all_cards: list[ModelScorecard],
+) -> dict[str, float]:
+    """Compute normalized 0-1 scores per benchmark category for fingerprint charts."""
+    fp: dict[str, float] = {}
+
+    if card.speed_data and card.speed_data.get("tokens_per_second", 0) > 0:
+        max_speed = max(
+            (c.speed_data.get("tokens_per_second", 0) for c in all_cards if c.speed_data),
+            default=1,
+        )
+        fp["speed"] = min(card.speed_data["tokens_per_second"] / max(max_speed, 1), 1.0)
+    else:
+        fp["speed"] = 0.0
+
+    fp["quality"] = card.quality_data.get("pass_rate", 0.0) if card.quality_data else 0.0
+
+    if card.eval_data:
+        es = [v["score"] for v in card.eval_data.values() if isinstance(v, dict) and "score" in v]
+        fp["eval"] = sum(es) / len(es) if es else 0.0
+    else:
+        fp["eval"] = 0.0
+
+    fp["sql"] = card.sql_data.get("pass_rate", 0.0) if card.sql_data else 0.0
+    fp["realworld"] = card.realworld_data.get("pass_rate", 0.0) if card.realworld_data else 0.0
+
+    if card.throughput_data:
+        tps = card.throughput_data.get("throughput_tps", card.throughput_data.get("tokens_per_second", 0))
+        if tps > 0:
+            max_tps = max(
+                (c.throughput_data.get("throughput_tps", c.throughput_data.get("tokens_per_second", 0))
+                 for c in all_cards if c.throughput_data),
+                default=1,
+            )
+            fp["throughput"] = min(tps / max(max_tps, 1), 1.0)
+        else:
+            fp["throughput"] = 0.0
+    else:
+        fp["throughput"] = 0.0
+
+    return fp
+
+
 # ── HTML Generation ───────────────────────────────────────────────────────
 
 

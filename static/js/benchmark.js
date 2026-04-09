@@ -956,3 +956,11 @@ export function initBenchmark() {
 
   document.addEventListener("themechange", reRenderBenchCharts);
 }
+
+let benchLoaded = false;
+
+export async function loadBenchmark() {
+  if (benchLoaded) return;
+  benchLoaded = true;
+  await detectRuntimes();
+}

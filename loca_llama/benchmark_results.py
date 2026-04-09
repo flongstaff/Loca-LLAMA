@@ -1,7 +1,8 @@
 """Unified benchmark results storage.
 
-All benchmark results (speed, quality, monitor, eval, sql, throughput) are saved
-to ~/.loca-llama/results/ as individual JSON files per run.
+All benchmark results are saved to <project>/results/<type>/ as individual
+JSON files per run, organized by benchmark type (speed, quality, eval, sql,
+realworld, throughput, etc.).
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from .types import BenchmarkType
 logger = logging.getLogger(__name__)
 
 
-RESULTS_DIR = Path.home() / ".loca-llama" / "results"
+RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 
 # ── Model Categorization ─────────────────────────────────────────────────
 
@@ -143,7 +144,6 @@ class BenchmarkRecord:
 
 def _ensure_dir() -> Path:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    RESULTS_DIR.chmod(0o700)
     return RESULTS_DIR
 
 
@@ -162,24 +162,30 @@ def _atomic_write(path: Path, content: str) -> None:
 
 
 def save_result(record: BenchmarkRecord) -> Path:
-    """Save a benchmark record to ~/.loca-llama/results/.
+    """Save a benchmark record to results/<type>/.
 
     Uses atomic writes (temp + rename) to prevent corruption.
-    Falls back to a temp directory if the primary path is not writable.
+    Results are organized by benchmark type (speed/, quality/, eval/, etc.).
     """
     content = json.dumps(asdict(record), indent=2, default=str)
-    try:
-        out_dir = _ensure_dir()
-        path = out_dir / record.filename
-        _atomic_write(path, content)
-        return path
-    except (PermissionError, OSError) as e:
-        fallback = Path(tempfile.gettempdir()) / "loca-llama-results"
-        fallback.mkdir(parents=True, exist_ok=True)
-        path = fallback / record.filename
-        _atomic_write(path, content)
-        print(f"  Warning: saved to {path} (primary dir not writable: {e})")
-        return path
+    type_dir = RESULTS_DIR / record.type
+    type_dir.mkdir(parents=True, exist_ok=True)
+    path = type_dir / record.filename
+    _atomic_write(path, content)
+    return path
+
+
+def _collect_result_files() -> list[Path]:
+    """Collect all JSON result files from results/ subdirectories."""
+    files: list[Path] = []
+    if not RESULTS_DIR.exists():
+        return files
+    for subdir in RESULTS_DIR.iterdir():
+        if subdir.is_dir() and not subdir.name.startswith("_"):
+            files.extend(subdir.glob("*.json"))
+    # Also check root of results/ for any flat files during migration
+    files.extend(RESULTS_DIR.glob("*.json"))
+    return files
 
 
 def load_results(
@@ -187,11 +193,11 @@ def load_results(
     model_filter: str | None = None,
     limit: int = 50,
 ) -> list[BenchmarkRecord]:
-    """Load saved results, newest first."""
-    if not RESULTS_DIR.exists():
+    """Load saved results, newest first, from results/<type>/ subdirectories."""
+    files = _collect_result_files()
+    if not files:
         return []
-
-    files = sorted(RESULTS_DIR.glob("*.json"), reverse=True)
+    files = sorted(set(files), key=lambda f: f.name, reverse=True)
     records: list[BenchmarkRecord] = []
 
     for f in files:

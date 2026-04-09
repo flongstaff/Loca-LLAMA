@@ -40,6 +40,8 @@ bench_all_models.py
 direct_bench.py
 unified_report.html
 loca_llama/benchmark_doc_updater.py
+loca-llama-results/
+results/
 
 # Local testing artifacts
 pytest-of-flong/

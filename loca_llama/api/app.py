@@ -65,7 +65,7 @@ def create_app() -> FastAPI:
     # Restrict cross-origin requests to localhost only
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:8000", "http://localhost:8000"],
+        allow_origins=["http://127.0.0.1:8642", "http://localhost:8642", "http://127.0.0.1:8000", "http://localhost:8000"],
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type"],
     )
@@ -111,12 +111,18 @@ app = create_app()
 
 def serve() -> None:
     """CLI entry point for `loca-llama-web`."""
+    import argparse
     import uvicorn
+
+    parser = argparse.ArgumentParser(description="loca-llama web dashboard")
+    parser.add_argument("--port", type=int, default=8642, help="Port (default: 8642)")
+    parser.add_argument("--host", default="127.0.0.1", help="Host (default: 127.0.0.1)")
+    args = parser.parse_args()
 
     uvicorn.run(
         "loca_llama.api.app:app",
-        host="127.0.0.1",
-        port=8642,
+        host=args.host,
+        port=args.port,
         reload=False,
         log_level="info",
     )

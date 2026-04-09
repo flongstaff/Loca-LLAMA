@@ -17,7 +17,11 @@ from loca_llama.benchmark_results import (
     categorize_model,
     detect_hardware_string,
 )
-from loca_llama.unified_report import load_scorecards, compute_overall_score
+from loca_llama.unified_report import (
+    load_scorecards,
+    compute_overall_score,
+    compute_category_fingerprint,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,14 +35,19 @@ def _validate_filename(filename: str) -> None:
 
 
 def _find_result_file(filename: str) -> Path | None:
-    """Find a result JSON file by name in the results directory."""
-    path = RESULTS_DIR / filename
-    if path.is_file():
-        return path
-    # Try with .json extension
-    path_json = RESULTS_DIR / (filename + ".json")
-    if path_json.is_file():
-        return path_json
+    """Find a result JSON by filename across type subdirectories."""
+    if not filename.endswith(".json"):
+        return None
+    if RESULTS_DIR.exists():
+        for subdir in RESULTS_DIR.iterdir():
+            if subdir.is_dir() and not subdir.name.startswith("_"):
+                candidate = subdir / filename
+                if candidate.exists():
+                    return candidate
+        # Fallback: flat file in results root
+        candidate = RESULTS_DIR / filename
+        if candidate.exists():
+            return candidate
     return None
 
 
@@ -139,6 +148,23 @@ async def get_scorecards(
 
     scorecards = []
     for card in cards:
+        # Skip models with zero score and no real benchmark data
+        has_data = any([
+            card.speed_data,
+            card.quality_data,
+            card.eval_data,
+            card.sql_data,
+            card.realworld_data,
+            card.throughput_data,
+        ])
+        if card.overall_score == 0 and not has_data:
+            continue
+        if (card.overall_score == 0
+                and card.speed_data
+                and card.speed_data.get("tokens_per_second", 0) == 0
+                and not any([card.quality_data, card.eval_data, card.sql_data, card.realworld_data])):
+            continue
+
         sc: dict[str, Any] = {
             "model": card.model,
             "runtime": card.runtime,
@@ -276,3 +302,133 @@ async def delete_result(filename: str) -> dict[str, str]:
         raise HTTPException(status_code=500, detail="Internal server error") from exc
 
     return {"status": "deleted", "filename": filename}
+
+
+# ── Analytics ────────────────────────────────────────────────────────────
+
+
+@router.get("/analytics/fingerprints")
+async def get_fingerprints() -> dict[str, Any]:
+    """Category fingerprints for all models (normalized 0-1 per dimension)."""
+    try:
+        cards = load_scorecards()
+    except Exception as exc:
+        logger.error("Failed to load scorecards for fingerprints: %s", exc)
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    fingerprints = []
+    for card in cards:
+        fp = compute_category_fingerprint(card, cards)
+        fingerprints.append({
+            "model": card.model,
+            "runtime": card.runtime,
+            "fingerprint": fp,
+            "overall_score": round(card.overall_score, 1),
+        })
+
+    return {"fingerprints": fingerprints}
+
+
+@router.get("/analytics/history/{model_name:path}")
+async def get_model_history(model_name: str) -> dict[str, Any]:
+    """Historical benchmark results for a specific model over time."""
+    try:
+        records = load_results(model_filter=model_name, limit=200)
+    except Exception as exc:
+        logger.error("Failed to load history for %s: %s", model_name, exc)
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+    if not records:
+        raise HTTPException(status_code=404, detail="No results found for model")
+
+    by_type: dict[str, list[dict[str, Any]]] = {}
+    for rec in sorted(records, key=lambda r: r.timestamp):
+        entry: dict[str, Any] = {
+            "timestamp": rec.timestamp,
+            "date": time.strftime("%m/%d", time.localtime(rec.timestamp)),
+        }
+        if rec.type == "speed":
+            entry["value"] = round(rec.tokens_per_second, 1)
+            entry["label"] = "tok/s"
+        elif rec.type == "quality":
+            entry["value"] = round(rec.quality_scores.get("pass_rate", 0) * 100, 1)
+            entry["label"] = "pass %"
+        elif rec.type == "eval":
+            es = [v["score"] for v in rec.quality_scores.values() if isinstance(v, dict) and "score" in v]
+            entry["value"] = round(sum(es) / len(es) * 100, 1) if es else 0
+            entry["label"] = "eval %"
+        elif rec.type == "sql":
+            entry["value"] = round(rec.quality_scores.get("pass_rate", 0) * 100, 1)
+            entry["label"] = "sql %"
+        else:
+            continue
+        by_type.setdefault(rec.type, []).append(entry)
+
+    return {"model": model_name, "history": by_type}
+
+
+# ── Result metadata (tags, mute) ───────────────────────────────────────
+
+META_FILE = RESULTS_DIR / ".meta.json"
+
+
+def _load_meta() -> dict[str, Any]:
+    if not META_FILE.exists():
+        return {}
+    try:
+        return json.loads(META_FILE.read_text())
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def _save_meta(meta: dict[str, Any]) -> None:
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = META_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(meta, indent=2))
+    tmp.rename(META_FILE)
+
+
+@router.post("/{filename}/tag")
+async def tag_result(filename: str, body: dict[str, Any]) -> dict[str, Any]:
+    """Add or remove a tag on a result."""
+    if ".." in filename or "/" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    filepath = RESULTS_DIR / filename
+    if not filepath.exists() or not filepath.suffix == ".json":
+        raise HTTPException(status_code=404, detail="Result not found")
+    tag = body.get("tag", "").strip()
+    if not tag:
+        raise HTTPException(status_code=400, detail="Tag is required")
+    meta = _load_meta()
+    entry = meta.setdefault(filename, {"tags": [], "muted": False})
+    tags = entry.get("tags", [])
+    if tag in tags:
+        tags.remove(tag)
+    else:
+        tags.append(tag)
+    entry["tags"] = tags
+    meta[filename] = entry
+    _save_meta(meta)
+    return {"filename": filename, "tags": tags}
+
+
+@router.post("/{filename}/mute")
+async def mute_result(filename: str) -> dict[str, Any]:
+    """Toggle muted state of a result."""
+    if ".." in filename or "/" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    filepath = RESULTS_DIR / filename
+    if not filepath.exists() or not filepath.suffix == ".json":
+        raise HTTPException(status_code=404, detail="Result not found")
+    meta = _load_meta()
+    entry = meta.setdefault(filename, {"tags": [], "muted": False})
+    entry["muted"] = not entry.get("muted", False)
+    meta[filename] = entry
+    _save_meta(meta)
+    return {"filename": filename, "muted": entry["muted"]}
+
+
+@router.get("/meta/all")
+async def get_all_meta() -> dict[str, Any]:
+    """Get all result metadata."""
+    return _load_meta()
