@@ -37,6 +37,11 @@ HUGGINGFACE_PATHS = [
     Path.home() / ".cache" / "huggingface" / "hub",
 ]
 
+# oMLX model directory
+OMLX_PATHS = [
+    Path.home() / ".omlx" / "models",
+]
+
 # Quantization patterns in filenames
 QUANT_PATTERN = re.compile(
     r"(Q[2-8]_[KS0](?:_[SML])?|F16|FP16|FP32|BF16|q4_0|q4_1|q5_0|q5_1|q8_0|IQ[1-4]_[A-Z]+)",
@@ -226,6 +231,47 @@ def scan_lmstudio_mlx(directory: Path) -> list[LocalModel]:
     return models
 
 
+def scan_omlx_models(directory: Path) -> list[LocalModel]:
+    """Scan oMLX model directory for MLX safetensors and GGUF models.
+
+    oMLX stores models in flat directories:
+    ~/.omlx/models/<model-name>/*.safetensors or *.gguf
+    """
+    models: list[LocalModel] = []
+    if not directory.exists():
+        return models
+
+    for model_dir in directory.iterdir():
+        if not model_dir.is_dir():
+            continue
+        has_safetensors = any(model_dir.glob("*.safetensors"))
+        has_gguf = list(model_dir.glob("*.gguf"))
+
+        if has_safetensors:
+            models.append(LocalModel(
+                name=model_dir.name,
+                path=model_dir,
+                size_gb=dir_size_gb(model_dir),
+                format="mlx",
+                source="omlx",
+                quant=detect_quant(model_dir.name),
+                family=detect_family(model_dir.name),
+            ))
+        elif has_gguf:
+            for gguf_file in has_gguf:
+                models.append(LocalModel(
+                    name=model_dir.name,
+                    path=gguf_file,
+                    size_gb=file_size_gb(gguf_file),
+                    format="gguf",
+                    source="omlx",
+                    quant=detect_quant(gguf_file.name),
+                    family=detect_family(model_dir.name),
+                ))
+
+    return models
+
+
 def scan_all() -> list[LocalModel]:
     """Scan all known locations for downloaded models."""
     all_models: list[LocalModel] = []
@@ -239,6 +285,9 @@ def scan_all() -> list[LocalModel]:
 
     for path in HUGGINGFACE_PATHS:
         all_models.extend(scan_mlx_models(path))
+
+    for path in OMLX_PATHS:
+        all_models.extend(scan_omlx_models(path))
 
     # Deduplicate by path
     seen_paths: set[Path] = set()
