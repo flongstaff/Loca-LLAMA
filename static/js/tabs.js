@@ -1,9 +1,7 @@
-import { stopMemoryPolling, loadMemory } from "./memory.js";
 import { stopMemoryPoll as stopMyMacPoll, loadMyMac } from "./mymac.js";
 import { loadResults } from "./results.js";
 
 function switchTab(tabName) {
-  stopMemoryPolling();
   stopMyMacPoll();
 
   document.querySelectorAll("[data-tab]").forEach((btn) => {
@@ -24,7 +22,6 @@ function switchTab(tabName) {
     }
   });
 
-  if (tabName === "memory") loadMemory();
   if (tabName === "mymac") loadMyMac();
   if (tabName === "results") loadResults();
 }
