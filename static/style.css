@@ -399,9 +399,18 @@ body {
 
 .page-header h2 {
   font-family: var(--font-label);
-  font-size: var(--text-xl);
+  font-size: 1.5rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+}
+
+.tab-content h3 {
+  margin-top: var(--space-8);
+  margin-bottom: var(--space-3);
+  font-family: var(--font-label);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: var(--space-2);
 }
 
 .placeholder {
@@ -1171,6 +1180,10 @@ th.sort-desc::after {
   font-weight: 500;
   color: var(--text-muted);
   list-style: none;
+}
+
+.bench-advanced-toggle:hover {
+  color: var(--text);
 }
 
 .bench-advanced-toggle::-webkit-details-marker { display: none; }

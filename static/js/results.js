@@ -160,7 +160,40 @@ function renderRuntimePills() {
 
 // ── Render Pipeline ─────────────────────────────────────────────────
 
+function renderSummary() {
+  let el = document.getElementById("results-summary");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "results-summary";
+    el.className = "results-summary";
+    const toolbar = document.getElementById("results-controls");
+    if (toolbar) toolbar.parentNode.insertBefore(el, toolbar);
+  }
+
+  if (scorecards.length === 0) {
+    el.textContent = "";
+    return;
+  }
+
+  const count = scorecards.length;
+  const best = scorecards.reduce((a, b) => (a.overall_score >= b.overall_score ? a : b));
+  const speedStr = best.speed ? ` at ${best.speed.tokens_per_second} tok/s` : "";
+
+  el.textContent = "";
+  const text = document.createElement("span");
+  text.textContent = `${count} model${count !== 1 ? "s" : ""} benchmarked. Best overall: `;
+  const strong = document.createElement("strong");
+  strong.textContent = best.model;
+  const score = document.createElement("span");
+  score.className = "text-muted";
+  score.textContent = ` (${best.overall_score.toFixed(0)} pts${speedStr})`;
+  el.appendChild(text);
+  el.appendChild(strong);
+  el.appendChild(score);
+}
+
 function renderAll() {
+  renderSummary();
   renderLeaderboard();
   renderSpeedCharts();
   renderSpeedQualityScatter();
