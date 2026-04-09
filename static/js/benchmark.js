@@ -23,29 +23,82 @@ async function detectRuntimes() {
 
   btn.disabled = true;
   btn.textContent = "Detecting…";
-  statusDiv.innerHTML = '<p class="loading">Probing local runtimes…</p>';
+  statusDiv.textContent = "";
+  const loadEl = document.createElement("p");
+  loadEl.className = "loading";
+  loadEl.textContent = "Probing runtimes…";
+  statusDiv.appendChild(loadEl);
 
   try {
-    const data = await api.get("/runtime/status");
-    benchRuntimes = data.runtimes;
+    // Try provider system first, fall back to legacy runtime endpoint
+    let runtimes = [];
+    try {
+      const pdata = await api.get("/providers");
+      const online = (pdata.providers || []).filter(
+        (p) => p.status === "online" && p.model_count > 0
+      );
+      runtimes = online.map((p) => ({
+        name: p.name,
+        url: p.url,
+        models: p.models || [],
+        label: p.label,
+      }));
+    } catch {
+      const data = await api.get("/runtime/status");
+      runtimes = (data.runtimes || []).map((r) => ({
+        name: r.name,
+        url: r.url,
+        models: r.models || [],
+        label: r.name,
+      }));
+    }
 
-    if (data.count === 0) {
-      statusDiv.innerHTML = '<p class="placeholder">No runtimes detected. Start LM Studio or llama.cpp server first.</p>';
+    benchRuntimes = runtimes;
+
+    if (runtimes.length === 0) {
+      statusDiv.textContent = "";
+      const msg = document.createElement("p");
+      msg.className = "placeholder";
+      msg.textContent = "No runtimes detected. Start oMLX, Ollama, LM Studio, or another inference server first.";
+      statusDiv.appendChild(msg);
       runtimeSelect.disabled = true;
       return;
     }
 
-    runtimeSelect.innerHTML = '<option value="">Select runtime…</option>';
-    benchRuntimes.forEach((r) => {
+    // Restore last selection from localStorage
+    const lastRuntime = localStorage.getItem("loca-llama-bench-runtime");
+
+    while (runtimeSelect.firstChild) runtimeSelect.removeChild(runtimeSelect.firstChild);
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = "Select runtime…";
+    runtimeSelect.appendChild(defaultOpt);
+
+    runtimes.forEach((r) => {
       const opt = document.createElement("option");
       opt.value = r.name;
-      opt.textContent = `${r.name} (${r.models.length} model${r.models.length !== 1 ? "s" : ""})`;
+      opt.textContent = `${r.label} (${r.models.length} model${r.models.length !== 1 ? "s" : ""})`;
+      if (r.name === lastRuntime) opt.selected = true;
       runtimeSelect.appendChild(opt);
     });
     runtimeSelect.disabled = false;
-    statusDiv.innerHTML = `<p class="text-muted">${data.count} runtime${data.count !== 1 ? "s" : ""} detected.</p>`;
+
+    statusDiv.textContent = "";
+    const countMsg = document.createElement("p");
+    countMsg.className = "text-muted";
+    countMsg.textContent = `${runtimes.length} runtime${runtimes.length !== 1 ? "s" : ""} detected.`;
+    statusDiv.appendChild(countMsg);
+
+    // Auto-trigger model list if last runtime restored
+    if (lastRuntime && runtimes.some((r) => r.name === lastRuntime)) {
+      onRuntimeChange();
+    }
   } catch (err) {
-    statusDiv.innerHTML = `<p class="error-message">${escapeHtml(err.message)}</p>`;
+    statusDiv.textContent = "";
+    const errEl = document.createElement("p");
+    errEl.className = "error-message";
+    errEl.textContent = err.message;
+    statusDiv.appendChild(errEl);
   } finally {
     btn.disabled = false;
     btn.textContent = "Detect Runtimes";
@@ -57,6 +110,9 @@ function onRuntimeChange() {
   const modelSelect = document.getElementById("bench-model-select");
   const startBtn = document.getElementById("bench-start-btn");
   const streamBtn = document.getElementById("bench-stream-btn");
+
+  // Remember selection
+  if (runtimeName) localStorage.setItem("loca-llama-bench-runtime", runtimeName);
 
   if (!runtimeName) {
     modelSelect.innerHTML = '<option value="">Select runtime first…</option>';
