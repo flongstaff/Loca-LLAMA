@@ -328,6 +328,18 @@ body {
   position: relative;
 }
 
+.sidebar-group-label {
+  font-family: var(--font-label);
+  font-size: 0.55rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  padding: var(--space-2) 0 2px;
+  text-align: center;
+  user-select: none;
+}
+
 .sidebar-btn:hover {
   color: var(--text);
   background: var(--bg-hover);
