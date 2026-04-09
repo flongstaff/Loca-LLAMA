@@ -29,6 +29,33 @@ router = APIRouter(prefix="/results", tags=["results"])
 
 
 def _validate_filename(filename: str) -> None:
+    """Raise 400 if filename contains path traversal characters."""
+    if ".." in filename or "/" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+
+def _find_result_file(filename: str) -> Path | None:
+    """Find a result JSON by filename across type subdirectories.
+
+    Call _validate_filename first to reject path traversal attempts.
+    """
+    if not filename.endswith(".json"):
+        return None
+    # Search in type subdirs
+    if RESULTS_DIR.exists():
+        for subdir in RESULTS_DIR.iterdir():
+            if subdir.is_dir() and not subdir.name.startswith("_"):
+                candidate = subdir / filename
+                if candidate.exists():
+                    return candidate
+        # Fallback: flat file in results root
+        candidate = RESULTS_DIR / filename
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def _validate_filename(filename: str) -> None:
     """Reject path traversal attempts in result filenames."""
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Invalid filename")
@@ -267,13 +294,9 @@ async def list_models() -> dict[str, Any]:
 @router.get("/{filename}")
 async def get_result(filename: str) -> dict[str, Any]:
     """Get full detail of a single result by filename."""
-    # Prevent path traversal
-    if ".." in filename or "/" in filename:
-        raise HTTPException(status_code=400, detail="Invalid filename")
-    filepath = RESULTS_DIR / filename
-    if not filepath.resolve().is_relative_to(RESULTS_DIR.resolve()):
-        raise HTTPException(status_code=400, detail="Invalid filename")
-    if not filepath.exists() or not filepath.suffix == ".json":
+    _validate_filename(filename)
+    filepath = _find_result_file(filename)
+    if not filepath:
         raise HTTPException(status_code=404, detail="Result not found")
 
     try:
@@ -287,13 +310,9 @@ async def get_result(filename: str) -> dict[str, Any]:
 @router.delete("/{filename}")
 async def delete_result(filename: str) -> dict[str, str]:
     """Delete a single result."""
-    # Prevent path traversal (must come before existence check)
-    if ".." in filename or "/" in filename:
-        raise HTTPException(status_code=400, detail="Invalid filename")
-    filepath = RESULTS_DIR / filename
-    if not filepath.resolve().is_relative_to(RESULTS_DIR.resolve()):
-        raise HTTPException(status_code=400, detail="Invalid filename")
-    if not filepath.exists() or not filepath.suffix == ".json":
+    _validate_filename(filename)
+    filepath = _find_result_file(filename)
+    if not filepath:
         raise HTTPException(status_code=404, detail="Result not found")
 
     try:
@@ -391,10 +410,7 @@ def _save_meta(meta: dict[str, Any]) -> None:
 @router.post("/{filename}/tag")
 async def tag_result(filename: str, body: dict[str, Any]) -> dict[str, Any]:
     """Add or remove a tag on a result."""
-    if ".." in filename or "/" in filename:
-        raise HTTPException(status_code=400, detail="Invalid filename")
-    filepath = RESULTS_DIR / filename
-    if not filepath.exists() or not filepath.suffix == ".json":
+    if not _find_result_file(filename):
         raise HTTPException(status_code=404, detail="Result not found")
     tag = body.get("tag", "").strip()
     if not tag:

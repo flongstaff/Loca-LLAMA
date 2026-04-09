@@ -42,6 +42,9 @@ unified_report.html
 loca_llama/benchmark_doc_updater.py
 loca-llama-results/
 results/
+loca-llama-results/
+results/
+results/
 
 # Local testing artifacts
 pytest-of-flong/

@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from loca_llama.api.routes.results import _find_result_file, _validate_filename
+from loca_llama.api.routes.results import _find_result_file, _validate_filename, _validate_filename
 from loca_llama.providers import load_config, save_config, resolve_api_key
 
 logger = logging.getLogger(__name__)
