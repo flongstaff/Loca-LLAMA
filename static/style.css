@@ -606,6 +606,12 @@ select:focus, input:focus {
   border-color: var(--accent);
 }
 
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 textarea {
   font-family: var(--font);
   font-size: var(--text-sm);
@@ -619,6 +625,11 @@ textarea {
 textarea:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ── Buttons ────────────────────────────────────────────────────────── */
@@ -1559,7 +1570,7 @@ tr.clickable-row.active-row {
 
 .rec-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--space-4);
   margin-bottom: var(--space-3);
 }
@@ -1576,7 +1587,7 @@ tr.clickable-row.active-row {
 .rec-card-stats {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   flex-wrap: wrap;
   margin-bottom: var(--space-3);
 }
@@ -1586,6 +1597,12 @@ tr.clickable-row.active-row {
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--text-2);
+}
+
+.rec-card-stat + .rec-card-stat::before {
+  content: "\b7";
+  margin-right: var(--space-3);
+  color: var(--text-faint);
 }
 
 .rec-card-action {
@@ -1607,124 +1624,9 @@ tr.clickable-row.active-row {
   border-radius: var(--radius-sm);
 }
 
-/* ── My Mac Hero + Recommendations ─────────────────────────────── */
-
-.mymac-hero {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  margin-bottom: var(--space-6);
-  padding: var(--space-6);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-
-.hero-llama {
-  flex-shrink: 0;
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  line-height: 1.2;
-  color: var(--accent);
-  margin: 0;
-  opacity: 0.85;
-}
-
-.hero-tagline {
-  font-family: var(--font-label);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  font-style: italic;
-  margin: 0 0 var(--space-2) 0;
-}
-
-.mymac-hero-text h3 {
-  margin: 0 0 var(--space-1) 0;
-  font-family: var(--font-label);
-  font-size: var(--text-xl);
-}
-
-.mymac-hero-text .text-muted {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  margin-top: var(--space-2);
-}
-
-.detail-grid.compact {
-  gap: var(--space-2);
-  margin-bottom: var(--space-6);
-}
-
-.section-label {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: var(--text-xs);
-  color: var(--text-3);
-  font-family: var(--font-label);
-  font-weight: 600;
-  margin-bottom: var(--space-3);
-}
-
-.rec-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-.rec-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-4);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-  animation: fadeSlideIn 0.3s ease both;
-  animation-delay: calc(var(--card-i, 0) * 80ms);
-}
-
-.rec-card:hover {
-  border-color: var(--accent);
-  box-shadow: var(--shadow);
-}
-
-.rec-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-2);
-}
-
-.rec-card-rank {
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.rec-card-name {
-  font-family: var(--mono);
-  font-size: var(--text-base);
-  font-weight: 500;
-  color: var(--text);
-  margin-bottom: var(--space-2);
-  word-break: break-word;
-}
-
-.rec-card-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.rec-card-score.score-3 { color: var(--score-3-fg); background: var(--score-3-bg); }
-.rec-card-score.score-2 { color: var(--score-2-fg); background: var(--score-2-bg); }
-.rec-card-score.score-1 { color: var(--score-1-fg); background: var(--score-1-bg); }
-.rec-card-score.score-0 { color: var(--score-0-fg); background: var(--score-0-bg); }
-
 @keyframes fadeSlideIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ── Results Tab Polish ──────────────────────────────────────────── */
@@ -1991,11 +1893,6 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
   margin-bottom: var(--space-3); margin-top: 0;
 }
 
-#tab-results > div + div {
-  border-top: 1px solid var(--border-subtle);
-  padding-top: var(--space-4);
-}
-
 /* ── Model Detail Cards ───────────────────────────────────────────── */
 
 .md-grid {
@@ -2085,11 +1982,6 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
 .stagger-row {
   animation: fadeSlideIn 0.3s ease both;
   animation-delay: calc(var(--row-i, 0) * 40ms);
-}
-
-@keyframes fadeSlideIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
 }
 
 /* Score badges with tinted backgrounds */
