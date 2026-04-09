@@ -50,6 +50,11 @@ def categorize_model(model: str, runtime: str) -> str:
     return "Local"
 
 
+def detect_hardware_name() -> str:
+    """Alias for detect_hardware_string (used by route modules)."""
+    return detect_hardware_string()
+
+
 def detect_hardware_string() -> str:
     """Auto-detect hardware as a human-readable string, e.g. 'M4 Pro 48GB'.
 
