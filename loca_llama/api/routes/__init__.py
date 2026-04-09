@@ -24,6 +24,9 @@ from .providers import router as providers_router
 from .judge import router as judge_router
 from .export import router as export_router
 from .author import router as author_router
+from .quality_routes import router as quality_router
+from .eval_routes import router as standard_eval_router
+from .realworld_routes import router as realworld_router
 
 all_routers = [
     hardware_router,
@@ -48,4 +51,7 @@ all_routers = [
     judge_router,
     export_router,
     author_router,
+    quality_router,
+    standard_eval_router,
+    realworld_router,
 ]
