@@ -24,6 +24,24 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/results", tags=["results"])
 
 
+def _validate_filename(filename: str) -> None:
+    """Reject path traversal attempts in result filenames."""
+    if "/" in filename or "\\" in filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+
+def _find_result_file(filename: str) -> Path | None:
+    """Find a result JSON file by name in the results directory."""
+    path = RESULTS_DIR / filename
+    if path.is_file():
+        return path
+    # Try with .json extension
+    path_json = RESULTS_DIR / (filename + ".json")
+    if path_json.is_file():
+        return path_json
+    return None
+
+
 def _record_to_summary(rec: BenchmarkRecord, filename: str = "") -> dict[str, Any]:
     """Convert a BenchmarkRecord to a JSON-serializable summary dict."""
     summary: dict[str, Any] = {
