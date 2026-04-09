@@ -1230,80 +1230,7 @@ tr.clickable-row.active-row {
   background: var(--border-hover);
 }
 
-/* ── Responsive ─────────────────────────────────────────────────────── */
-
-@media (max-width: 768px) {
-  .shell-body {
-    grid-template-columns: 40px 1fr;
-  }
-
-  .shell-main {
-    padding: var(--space-4);
-  }
-
-  .sidebar-btn {
-    width: 30px;
-    height: 30px;
-  }
-
-  .sidebar-btn svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .controls {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .controls label { width: 100%; }
-  .controls select, .controls input { width: 100%; }
-
-  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-
-  .detail-grid { grid-template-columns: repeat(2, 1fr); }
-  .memory-stats { grid-template-columns: repeat(2, 1fr); }
-  .calculator-grid { grid-template-columns: 1fr; }
-
-  .tier-summary { font-size: var(--text-xs); gap: var(--space-2); }
-
-  .topbar-right .ppill { display: none; }
-}
-
-@media (max-width: 480px) {
-  .shell-body {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    flex-direction: row;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    overflow-x: auto;
-    padding: 0 var(--space-2);
-  }
-
-  .sidebar hr {
-    width: 1px;
-    height: 20px;
-    border: none;
-    border-left: 1px solid var(--border);
-    margin: 0 var(--space-1);
-  }
-
-  .sidebar-btn.active::before {
-    left: 6px;
-    right: 6px;
-    top: auto;
-    bottom: 0;
-    width: auto;
-    height: 3px;
-    border-radius: 3px 3px 0 0;
-  }
-
-  .detail-grid { grid-template-columns: 1fr; }
-  .memory-stats { grid-template-columns: 1fr; }
-}
+/* ── Responsive (old block merged into breakpoints below results) ── */
 
 /* ── Reduced Motion ─────────────────────────────────────────────────── */
 
@@ -1466,6 +1393,108 @@ tr.clickable-row.active-row {
 }
 .judge-test-result.success { color: var(--success); }
 .judge-test-result.error { color: var(--danger); }
+
+/* ── My Mac Hero + Recommendations ─────────────────────────────── */
+
+.mymac-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+  padding: var(--space-6);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.llama-hero {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.mymac-hero-text h3 {
+  margin: 0 0 var(--space-1) 0;
+  font-family: var(--font-label);
+  font-size: var(--text-xl);
+}
+
+.mymac-hero-text .text-muted {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  margin-top: var(--space-2);
+}
+
+.detail-grid.compact {
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.section-label {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  font-family: var(--font-label);
+  font-weight: 600;
+  margin-bottom: var(--space-3);
+}
+
+.rec-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.rec-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  animation: fadeSlideIn 0.3s ease both;
+  animation-delay: calc(var(--card-i, 0) * 80ms);
+}
+
+.rec-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.rec-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.rec-card-rank {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.rec-card-name {
+  font-family: var(--mono);
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: var(--space-2);
+  word-break: break-word;
+}
+
+.rec-card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.rec-card-score.score-3 { color: var(--score-3-fg); background: var(--score-3-bg); }
+.rec-card-score.score-2 { color: var(--score-2-fg); background: var(--score-2-bg); }
+.rec-card-score.score-1 { color: var(--score-1-fg); background: var(--score-1-bg); }
+.rec-card-score.score-0 { color: var(--score-0-fg); background: var(--score-0-bg); }
 
 /* ── Recommendation Score Badge ──────────────────────────────────── */
 
@@ -2032,9 +2061,21 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
 }
 
 @media (max-width: 768px) {
+  .shell-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .shell-main { padding: var(--space-4); }
   .sidebar { width: auto; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
   .sidebar .sidebar-btn { padding: var(--space-2); }
-  .shell-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .sidebar hr { width: 1px; height: 20px; border: none; border-left: 1px solid var(--border); margin: 0 var(--space-1); }
+  .sidebar-btn.active::before { left: 6px; right: 6px; top: auto; bottom: 0; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+  .controls { flex-direction: column; align-items: stretch; }
+  .controls label { width: 100%; }
+  .controls select, .controls input { width: 100%; }
+  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .detail-grid { grid-template-columns: repeat(2, 1fr); }
+  .memory-stats { grid-template-columns: repeat(2, 1fr); }
+  .calculator-grid { grid-template-columns: 1fr; }
+  .tier-summary { font-size: var(--text-xs); gap: var(--space-2); }
+  .topbar-right .ppill { display: none; }
   .results-toolbar { flex-direction: column; align-items: stretch; }
   .results-toolbar-right { margin-left: 0; }
   .filter-pills { gap: var(--space-1); }
