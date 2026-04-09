@@ -1,5 +1,4 @@
 const CHART_FONT_XS = "9px 'Anybody', 'Inter', -apple-system, sans-serif";
-const CHART_FONT_XS = "9px 'Anybody', 'Inter', -apple-system, sans-serif";
 const CHART_FONT_SM = "10px 'Anybody', 'Inter', -apple-system, sans-serif";
 const CHART_FONT_MD = "11px 'Anybody', 'Inter', -apple-system, sans-serif";
 const CHART_FONT_LG = "12px 'Anybody', 'Inter', -apple-system, sans-serif";
