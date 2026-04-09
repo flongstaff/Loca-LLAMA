@@ -16,8 +16,6 @@ import { initAuthor } from "./author.js";
 import { initMultiTurn } from "./multiturn.js";
 
 document.addEventListener("DOMContentLoaded", () => {
-  console.log("Loca-LLAMA webapp loaded");
-
   initTheme();
   initTabs();
   initProviders();

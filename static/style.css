@@ -406,7 +406,7 @@ table {
 }
 
 th, td {
-  padding: 0.5rem 0.65rem;
+  padding: 0.6rem 0.85rem;
   text-align: left;
   border-bottom: 1px solid var(--border);
   transition: background var(--transition-fast);
@@ -534,6 +534,11 @@ tr:hover td {
 
 tr.winner-row td {
   background: var(--bg-winner);
+  border-left: 3px solid var(--accent);
+}
+
+tr.winner-row td:first-child {
+  border-left: 3px solid var(--accent);
 }
 
 /* ── Cards ──────────────────────────────────────────────────────────── */
@@ -659,27 +664,27 @@ button.btn:disabled {
   cursor: not-allowed;
 }
 
-.btn-secondary {
-  background: var(--bg-card) !important;
-  color: var(--text) !important;
-  border: 1px solid var(--border) !important;
+button.btn.btn-secondary {
+  background: var(--bg-card);
+  color: var(--text);
+  border: 1px solid var(--border);
 }
-.btn-secondary:hover {
-  border-color: var(--accent) !important;
-}
-
-.btn-ghost {
-  background: transparent !important;
-  color: var(--text-3) !important;
-  border: 1px solid var(--border) !important;
-}
-.btn-ghost:hover {
-  color: var(--text) !important;
-  border-color: var(--border-hover) !important;
+button.btn.btn-secondary:hover {
+  border-color: var(--accent);
 }
 
-.btn-secondary:focus-visible,
-.btn-ghost:focus-visible {
+button.btn.btn-ghost {
+  background: transparent;
+  color: var(--text-3);
+  border: 1px solid var(--border);
+}
+button.btn.btn-ghost:hover {
+  color: var(--text);
+  border-color: var(--border-hover);
+}
+
+button.btn.btn-secondary:focus-visible,
+button.btn.btn-ghost:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -2058,61 +2063,103 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
   border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
 }
 
-/* Responsive: large desktop */
+/* ── Responsive Breakpoints ──────────────────────────────────────── */
+
+/* Base responsive helpers */
+.results-toolbar { flex-wrap: wrap; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+
+/* Large desktop: 1200px+ */
 @media (min-width: 1200px) {
   .tab-content { max-width: 1100px; }
   .rec-cards { grid-template-columns: repeat(3, 1fr); }
 }
 
-/* Responsive: desktop */
+/* Desktop: 1024px */
 @media (max-width: 1024px) {
   .rec-cards { grid-template-columns: repeat(2, 1fr); }
+  .detail-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
-/* Responsive: tablet */
+/* Tablet: 900px — sidebar flips, grids stack */
 @media (max-width: 900px) {
+  .shell-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .sidebar {
+    width: auto; flex-direction: row; overflow-x: auto;
+    border-right: none; border-bottom: 1px solid var(--border);
+    padding: var(--space-1) var(--space-2); gap: 1px;
+    scrollbar-width: none;
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+  .sidebar .sidebar-btn { padding: var(--space-2); }
+  .sidebar hr {
+    width: 1px; height: 20px; border: none;
+    border-left: 1px solid var(--border); margin: 0 var(--space-1);
+  }
+  .sidebar-btn.active::before {
+    left: 6px; right: 6px; top: auto; bottom: 0;
+    width: auto; height: 3px; border-radius: 3px 3px 0 0;
+  }
+  .sidebar .sidebar-group-label { display: none; }
+
   .results-chart-grid { grid-template-columns: 1fr; }
   .mymac-hero { flex-direction: column; text-align: center; }
+  .calculator-grid { grid-template-columns: 1fr; }
+  .md-grid { grid-template-columns: 1fr; }
+
+  /* Heatmap intermediate sizing */
+  .heatmap-table td:not(.model-name) {
+    width: 32px; min-width: 32px; max-width: 32px; height: 26px;
+  }
+
+  /* Table horizontal scroll */
+  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
 
+/* Small tablet / large phone: 768px */
 @media (max-width: 768px) {
-  .shell-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .shell-main { padding: var(--space-4); }
-  .sidebar { width: auto; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
-  .sidebar .sidebar-btn { padding: var(--space-2); }
-  .sidebar hr { width: 1px; height: 20px; border: none; border-left: 1px solid var(--border); margin: 0 var(--space-1); }
-  .sidebar-btn.active::before { left: 6px; right: 6px; top: auto; bottom: 0; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+  .main { padding: var(--space-4); }
   .controls { flex-direction: column; align-items: stretch; }
   .controls label { width: 100%; }
   .controls select, .controls input { width: 100%; }
-  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .detail-grid { grid-template-columns: repeat(2, 1fr); }
   .memory-stats { grid-template-columns: repeat(2, 1fr); }
-  .calculator-grid { grid-template-columns: 1fr; }
   .tier-summary { font-size: var(--text-xs); gap: var(--space-2); }
   .topbar-right .ppill { display: none; }
   .results-toolbar { flex-direction: column; align-items: stretch; }
   .results-toolbar-right { margin-left: 0; }
   .filter-pills { gap: var(--space-1); }
   .pill { font-size: var(--text-xs); padding: 0.25rem 0.6rem; }
-  .heatmap-table td:not(.model-name) { width: 22px; min-width: 22px; max-width: 22px; height: 20px; border-radius: 3px; }
+  .heatmap-table td:not(.model-name) {
+    width: 22px; min-width: 22px; max-width: 22px; height: 20px; border-radius: 3px;
+  }
   .heatmap-table .model-name { min-width: 120px; font-size: var(--text-xs); }
   .lb-bar-track { min-width: 50px; }
   .rec-cards { grid-template-columns: 1fr; }
+  footer { padding: var(--space-2) var(--space-3); }
+  .welcome-card { padding: var(--space-4); }
+
+  /* Bench controls stack */
+  .bench-section .controls { flex-direction: column; }
 }
 
+/* Small phone: 560px */
 @media (max-width: 560px) {
   .heatmap-table td:not(.model-name) { width: 18px; min-width: 18px; max-width: 18px; height: 16px; }
   .heatmap-table .model-name { min-width: 100px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
   .lb-bar-cell { display: none; }
   .mymac-hero { padding: var(--space-4); }
   .hero-llama { font-size: 0.6rem; }
+  .stat-cell { padding: var(--space-2) var(--space-3); }
+  .stats-strip { flex-direction: column; }
 }
 
+/* Tiny phone: 320px */
 @media (max-width: 320px) {
   .topbar { padding: 0 var(--space-2); }
   .topbar-crumb { display: none; }
   .detail-grid { grid-template-columns: 1fr; }
+  .page-header h2 { font-size: var(--text-lg); }
 }
 
 /* ── Welcome Overlay ─────────────────────────────────────────────── */
