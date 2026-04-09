@@ -3,415 +3,429 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Loca-LLAMA — Local LLM Mac Analyzer</title>
-  <meta name="description" content="Analyze which LLMs your Mac can run. VRAM estimation, runtime comparison, speed/quality/SQL benchmarks, and model recommendations for Apple Silicon.">
+  <title>loca-llama</title>
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
-  <script src="/js/theme-init.js"></script>
+  <script>
+    try {
+      document.documentElement.dataset.theme =
+        localStorage.getItem("loca-llama-theme") ||
+        (matchMedia("(prefers-color-scheme:light)").matches ? "light" : "dark");
+    } catch(e) {}
+  </script>
 </head>
 <body>
-  <header>
-    <div class="header-bar">
-      <div class="header-brand">
-        <h1>Loca-LLAMA</h1>
-        <p class="subtitle">Local LLM Apple Mac Analyzer</p>
+  <div class="shell">
+    <!-- ── Top Bar ──────────────────────────────────────────────── -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="logo">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="20" height="20" style="vertical-align:middle;margin-right:6px">
+            <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="16" cy="16" r="3" fill="currentColor" opacity="0.3"/>
+            <circle cx="32" cy="14" r="2.5" fill="currentColor" opacity="0.25"/>
+            <circle cx="14" cy="32" r="2" fill="currentColor" opacity="0.2"/>
+            <circle cx="34" cy="30" r="2.5" fill="currentColor" opacity="0.25"/>
+            <path d="M18 22c0-3 2-6 6-6s6 3 6 6c0 4-2 8-6 12-4-4-6-8-6-12z" fill="var(--accent)" opacity="0.85"/>
+            <ellipse cx="24" cy="22" rx="2.5" ry="3" fill="var(--accent)" opacity="0.4"/>
+          </svg>loca-llama</span>
+        <span class="topbar-crumb">/ <b id="current-page">my mac</b></span>
       </div>
-      <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme">
-        <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="5"/>
-          <line x1="12" y1="1" x2="12" y2="3"/>
-          <line x1="12" y1="21" x2="12" y2="23"/>
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-          <line x1="1" y1="12" x2="3" y2="12"/>
-          <line x1="21" y1="12" x2="23" y2="12"/>
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-        </svg>
-        <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
-      </button>
+      <div class="topbar-right">
+        <div id="topbar-runtimes"></div>
+        <button id="theme-toggle" class="theme-btn" aria-label="Toggle theme" title="Toggle theme">
+          <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
     </div>
-    <nav role="tablist" aria-label="Main navigation">
-      <button data-tab="mymac" role="tab" aria-selected="true" aria-controls="tab-mymac" id="tab-btn-mymac" class="active">My Mac</button>
-      <button data-tab="compatibility" role="tab" aria-selected="false" aria-controls="tab-compatibility" id="tab-btn-compatibility">Compatibility</button>
-      <button data-tab="recommend" role="tab" aria-selected="false" aria-controls="tab-recommend" id="tab-btn-recommend">Recommend</button>
-      <span class="tab-separator" aria-hidden="true"></span>
-      <button data-tab="models" role="tab" aria-selected="false" aria-controls="tab-models" id="tab-btn-models">Models</button>
-      <button data-tab="local" role="tab" aria-selected="false" aria-controls="tab-local" id="tab-btn-local">Local Models</button>
-      <button data-tab="hub" role="tab" aria-selected="false" aria-controls="tab-hub" id="tab-btn-hub">HuggingFace</button>
-      <span class="tab-separator" aria-hidden="true"></span>
-      <button data-tab="benchmark" role="tab" aria-selected="false" aria-controls="tab-benchmark" id="tab-btn-benchmark">Benchmark</button>
-      <button data-tab="results" role="tab" aria-selected="false" aria-controls="tab-results" id="tab-btn-results">Results</button>
-      <span class="tab-separator" aria-hidden="true"></span>
-      <button data-tab="memory" role="tab" aria-selected="false" aria-controls="tab-memory" id="tab-btn-memory">Memory</button>
-      <button data-tab="calculator" role="tab" aria-selected="false" aria-controls="tab-calculator" id="tab-btn-calculator">Calculator</button>
-    </nav>
-  </header>
 
-  <main>
-    <section id="tab-mymac" class="tab-content active" role="tabpanel" aria-labelledby="tab-btn-mymac">
-      <h2>My Mac</h2>
-      <div id="mymac-content"></div>
-      <div id="mymac-memory" class="mt-4"></div>
-    </section>
+    <!-- ── Shell Body ───────────────────────────────────────────── -->
+    <div class="shell-body">
 
-    <section id="tab-compatibility" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-compatibility">
-      <h2>Compatibility Check</h2>
-      <div class="controls">
-        <label>Hardware
-          <select id="hw-select"><option value="">Loading…</option></select>
-        </label>
-        <button class="btn btn-secondary" id="detect-hw-btn" aria-label="Detect my Mac hardware automatically">Detect My Mac</button>
-        <span id="detect-hw-feedback" class="detect-feedback" aria-live="polite"></span>
-        <label>Quantization
-          <select id="quant-select"><option value="">Loading…</option></select>
-        </label>
-        <label>Family
-          <select id="compat-family-select"><option value="">All Families</option></select>
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="only-fits-check" checked> Only show models that fit
-        </label>
-        <button class="btn" id="analyze-btn" disabled>Analyze</button>
-      </div>
-      <div id="compat-summary"></div>
-      <div id="compat-results"></div>
-      <div id="compat-detail" class="detail-panel hidden"></div>
-    </section>
-
-    <section id="tab-recommend" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-recommend">
-      <h2>Recommendations</h2>
-      <div class="controls">
-        <label>Hardware
-          <select id="rec-hw-select"><option value="">Loading…</option></select>
-        </label>
-        <button class="btn btn-secondary" id="rec-detect-hw-btn" aria-label="Detect my Mac hardware automatically">Detect My Mac</button>
-        <span id="rec-detect-hw-feedback" class="detect-feedback" aria-live="polite"></span>
-        <label>Use Case
-          <select id="rec-usecase-select">
-            <option value="general">General</option>
-            <option value="coding">Coding</option>
-            <option value="reasoning">Reasoning</option>
-            <option value="small">Small Models</option>
-            <option value="large-context">Large Context</option>
-          </select>
-        </label>
-        <button class="btn" id="rec-analyze-btn" disabled>Get Recommendations</button>
-      </div>
-      <div id="rec-summary"></div>
-      <div id="rec-results"></div>
-      <div id="rec-detail" class="detail-panel hidden"></div>
-    </section>
-
-    <section id="tab-models" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-models">
-      <h2>Model Database</h2>
-      <div class="controls">
-        <label>Family
-          <select id="family-select"><option value="">All Families</option></select>
-        </label>
-      </div>
-      <div id="models-table"></div>
-      <div id="model-detail" class="detail-panel hidden" aria-live="polite"></div>
-    </section>
-
-    <section id="tab-local" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-local">
-      <h2>Local Models</h2>
-      <div class="controls">
-        <button class="btn" id="scan-btn">Scan Default Paths</button>
-        <label>Custom Directory
-          <input type="text" id="custom-dir-input" placeholder="/path/to/models" class="input-wide">
-        </label>
-        <button class="btn btn-secondary" id="scan-custom-btn">Scan Custom</button>
-      </div>
-      <div id="scan-summary"></div>
-      <div id="scan-results"></div>
-    </section>
-
-    <section id="tab-hub" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-hub">
-      <h2>HuggingFace Search</h2>
-      <div class="controls">
-        <label>Search
-          <input type="text" id="hub-search-input" placeholder="llama 8b gguf…" class="input-wide">
-        </label>
-        <label>Format
-          <select id="hub-format-select">
-            <option value="">All</option>
-            <option value="gguf">GGUF</option>
-            <option value="mlx">MLX</option>
-          </select>
-        </label>
-        <label>Sort
-          <select id="hub-sort-select">
-            <option value="downloads">Downloads</option>
-            <option value="likes">Likes</option>
-            <option value="lastModified">Recent</option>
-          </select>
-        </label>
-      </div>
-      <div id="hub-results"></div>
-      <div id="hub-files" class="detail-panel hidden"></div>
-    </section>
-
-    <section id="tab-benchmark" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-benchmark">
-      <h2>Benchmark</h2>
-      <div class="controls">
-        <button class="btn" id="detect-runtimes-btn">Detect Runtimes</button>
-        <label>Runtime
-          <select id="bench-runtime-select" disabled><option value="">Detect runtimes first…</option></select>
-        </label>
-        <label>Model
-          <select id="bench-model-select" disabled><option value="">Select runtime first…</option></select>
-        </label>
-        <label>Prompt
-          <select id="bench-prompt-select">
-            <option value="default">Default</option>
-            <option value="coding">Coding</option>
-            <option value="reasoning">Reasoning</option>
-            <option value="creative">Creative</option>
-            <option value="json">JSON</option>
-            <option value="custom">Custom…</option>
-          </select>
-        </label>
-        <label>Runs
-          <input type="number" id="bench-runs-input" value="3" min="1" max="10" class="input-narrow">
-        </label>
-        <button class="btn" id="bench-start-btn" disabled>Start Benchmark</button>
-        <button class="btn" id="bench-stream-btn" disabled>Stream</button>
-      </div>
-      <div id="bench-custom-prompt" class="hidden mt-2">
-        <textarea id="bench-custom-prompt-text" rows="3" placeholder="Enter your custom prompt…" class="w-full resize-v"></textarea>
+      <!-- ── Sidebar ──────────────────────────────────────────── -->
+      <div class="sidebar">
+        <button class="sidebar-btn active" data-tab="mymac" title="My Mac">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+        </button>
+        <button class="sidebar-btn" data-tab="compatibility" title="Compatibility">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </button>
+        <button class="sidebar-btn" data-tab="models" title="Models">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </button>
+        <button class="sidebar-btn" data-tab="local" title="Local Models">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </button>
+        <button class="sidebar-btn" data-tab="hub" title="HuggingFace">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        </button>
+        <button class="sidebar-btn" data-tab="benchmark" title="Benchmark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2L3 14h8l-1 8 10-12h-8z"/></svg>
+        </button>
+        <button class="sidebar-btn" data-tab="memory" title="Memory">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>
+        </button>
+        <button class="sidebar-btn" data-tab="calculator" title="Calculator">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M8 10h8"/><path d="M8 14h4"/><path d="M8 18h4"/><path d="M16 14h0"/><path d="M16 18h0"/></svg>
+        </button>
+        <div style="flex:1"></div>
+        <button class="sidebar-btn" data-tab="recommend" title="Recommend">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </button>
       </div>
 
-      <div class="throughput-section mt-4" id="bench-throughput-section">
-        <div class="sweep-toggle">
-          <label class="checkbox-label">
-            <input type="checkbox" id="bench-throughput-toggle"> Throughput Test — measure concurrent performance
-          </label>
-        </div>
-        <div id="bench-throughput-controls" class="hidden">
+      <!-- ── Main Content ─────────────────────────────────────── -->
+      <div class="main">
+
+        <section id="tab-mymac" class="tab-content active">
+          <div class="page-header">
+            <h2>My Mac</h2>
+          </div>
+          <div id="mymac-content"></div>
+          <div id="mymac-memory" class="mt-4"></div>
+        </section>
+
+        <section id="tab-compatibility" class="tab-content">
+          <div class="page-header">
+            <h2>Compatibility Check</h2>
+          </div>
           <div class="controls">
-            <label>Concurrency
-              <select id="bench-concurrency-select">
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="4" selected>4</option>
-                <option value="8">8</option>
-                <option value="16">16</option>
-                <option value="32">32</option>
+            <label>Hardware
+              <select id="hw-select"><option value="">Loading...</option></select>
+            </label>
+            <button class="btn btn-secondary" id="detect-hw-btn" aria-label="Detect my Mac hardware automatically">Detect My Mac</button>
+            <span id="detect-hw-feedback" class="detect-feedback" aria-live="polite"></span>
+            <label>Quantization
+              <select id="quant-select"><option value="">Loading...</option></select>
+            </label>
+            <label>Family
+              <select id="compat-family-select"><option value="">All Families</option></select>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="only-fits-check" checked> Only show models that fit
+            </label>
+            <button class="btn" id="analyze-btn" disabled>Analyze</button>
+          </div>
+          <div id="compat-summary"></div>
+          <div id="compat-results"></div>
+          <div id="compat-detail" class="detail-panel hidden"></div>
+        </section>
+
+        <section id="tab-recommend" class="tab-content">
+          <div class="page-header">
+            <h2>Recommendations</h2>
+          </div>
+          <div class="controls">
+            <label>Hardware
+              <select id="rec-hw-select"><option value="">Loading...</option></select>
+            </label>
+            <button class="btn btn-secondary" id="rec-detect-hw-btn" aria-label="Detect my Mac hardware automatically">Detect My Mac</button>
+            <span id="rec-detect-hw-feedback" class="detect-feedback" aria-live="polite"></span>
+            <label>Use Case
+              <select id="rec-usecase-select">
+                <option value="general">General</option>
+                <option value="coding">Coding</option>
+                <option value="reasoning">Reasoning</option>
+                <option value="small">Small Models</option>
+                <option value="large-context">Large Context</option>
               </select>
             </label>
-            <label>Total Requests
-              <input type="number" id="bench-total-requests" value="8" min="1" max="100" class="input-narrow">
-            </label>
-            <button class="btn" id="bench-throughput-start-btn" disabled>Start Throughput Test</button>
+            <button class="btn" id="rec-analyze-btn" disabled>Get Recommendations</button>
           </div>
-        </div>
-      </div>
-      <div id="bench-throughput-results"></div>
+          <div id="rec-summary"></div>
+          <div id="rec-results"></div>
+          <div id="rec-detail" class="detail-panel hidden"></div>
+        </section>
 
-      <div class="compare-section mt-4" id="bench-compare-section">
-        <div class="sweep-toggle">
-          <label class="checkbox-label">
-            <input type="checkbox" id="bench-compare-toggle"> Compare Mode — benchmark two runtimes side-by-side
-          </label>
-        </div>
-        <div id="bench-compare-controls" class="hidden">
+        <section id="tab-models" class="tab-content">
+          <div class="page-header">
+            <h2>Model Database</h2>
+          </div>
           <div class="controls">
-            <label>Runtime A
-              <select id="bench-compare-runtime-a" disabled><option value="">Detect runtimes first…</option></select>
+            <label>Family
+              <select id="family-select"><option value="">All Families</option></select>
             </label>
-            <label>Runtime B
-              <select id="bench-compare-runtime-b" disabled><option value="">Detect runtimes first…</option></select>
+          </div>
+          <div id="models-table"></div>
+          <div id="model-detail" class="detail-panel hidden" aria-live="polite"></div>
+        </section>
+
+        <section id="tab-local" class="tab-content">
+          <div class="page-header">
+            <h2>Local Models</h2>
+          </div>
+          <div class="controls">
+            <button class="btn" id="scan-btn">Scan Default Paths</button>
+            <label>Custom Directory
+              <input type="text" id="custom-dir-input" placeholder="/path/to/models" class="input-wide">
             </label>
-            <button class="btn" id="bench-compare-start-btn" disabled>Compare Runtimes</button>
+            <button class="btn btn-secondary" id="scan-custom-btn">Scan Custom</button>
           </div>
-        </div>
-      </div>
-      <div id="bench-compare-results"></div>
+          <div id="scan-summary"></div>
+          <div id="scan-results"></div>
+        </section>
 
-      <div class="sweep-section" id="bench-sweep-section">
-        <div class="sweep-toggle">
-          <label class="checkbox-label">
-            <input type="checkbox" id="bench-sweep-toggle"> Sweep Mode — benchmark multiple models
-          </label>
-        </div>
-        <div id="bench-sweep-controls" class="hidden">
-          <p class="text-muted mb-2 mt-0">Select models to include in sweep:</p>
-          <div id="bench-sweep-model-list" class="sweep-model-list">
-            <p class="placeholder">Detect runtimes and select one first.</p>
+        <section id="tab-hub" class="tab-content">
+          <div class="page-header">
+            <h2>HuggingFace Search</h2>
           </div>
-          <button class="btn" id="bench-sweep-start-btn" disabled>Start Sweep</button>
-        </div>
-      </div>
-
-      <div id="bench-status"></div>
-      <div id="bench-stream-output" class="hidden">
-        <div class="detail-panel detail-panel--visible mb-4">
-          <div class="detail-grid" id="bench-stream-metrics">
-            <div class="detail-item"><span class="label">Tokens</span><span class="value" id="stream-token-count">0</span></div>
-            <div class="detail-item"><span class="label">tok/s</span><span class="value" id="stream-tok-sec">—</span></div>
-            <div class="detail-item"><span class="label">TTFT</span><span class="value" id="stream-ttft">—</span></div>
-            <div class="detail-item"><span class="label">Elapsed</span><span class="value" id="stream-elapsed">—</span></div>
+          <div class="controls">
+            <label>Search
+              <input type="text" id="hub-search-input" placeholder="llama 8b gguf..." class="input-wide">
+            </label>
+            <label>Format
+              <select id="hub-format-select">
+                <option value="">All</option>
+                <option value="gguf">GGUF</option>
+                <option value="mlx">MLX</option>
+              </select>
+            </label>
+            <label>Sort
+              <select id="hub-sort-select">
+                <option value="downloads">Downloads</option>
+                <option value="likes">Likes</option>
+                <option value="lastModified">Recent</option>
+              </select>
+            </label>
           </div>
-        </div>
-        <pre id="bench-stream-text" class="stream-pre"></pre>
-      </div>
-      <div id="bench-results"></div>
-      <div id="bench-sweep-results"></div>
-    </section>
+          <div id="hub-results"></div>
+          <div id="hub-files" class="detail-panel hidden"></div>
+        </section>
 
-    <section id="tab-calculator" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-calculator">
-      <h2>VRAM Calculator</h2>
-      <div class="controls calculator-controls">
-        <label>Auto-fill from model
-          <select id="calc-model-select"><option value="">Custom parameters…</option></select>
-        </label>
-      </div>
-      <div class="calculator-grid">
-        <div class="calculator-inputs">
-          <h3>Model Parameters</h3>
-          <label>Parameters (Billion)
-            <input type="number" id="calc-params" value="7" min="0.1" max="1000" step="0.1">
-          </label>
-          <label>Bits per Weight
-            <input type="number" id="calc-bpw" value="4.85" min="1" max="32" step="0.05">
-          </label>
-          <label>Layers
-            <input type="number" id="calc-layers" value="32" min="1" max="200" step="1">
-          </label>
-          <label>KV Heads
-            <input type="number" id="calc-kv-heads" value="8" min="1" max="128" step="1">
-          </label>
-          <label>Head Dimension
-            <input type="number" id="calc-head-dim" value="128" min="32" max="512" step="8">
-          </label>
-          <label>Context Length
-            <input type="range" id="calc-context-range" min="7" max="18" value="13" step="0.1">
-            <span id="calc-context-label">8192</span>
-          </label>
-          <label>KV Cache Bits
-            <select id="calc-kv-bits">
-              <option value="16" selected>FP16 (16-bit)</option>
-              <option value="8">INT8 (8-bit)</option>
-              <option value="4">INT4 (4-bit)</option>
-            </select>
-          </label>
-          <label>Inference Mode
-            <select id="calc-inference-mode">
-              <option value="streaming" selected>Streaming (incremental)</option>
-              <option value="batch">Batch (bulk processing)</option>
-            </select>
-          </label>
-        </div>
-        <div class="calculator-results">
-          <h3>Memory Estimate</h3>
-          <div id="calc-breakdown" class="detail-grid">
-            <div class="detail-item"><span class="label">Model Size</span><span class="value" id="calc-model-size">--</span></div>
-            <div class="detail-item"><span class="label">KV Cache</span><span class="value" id="calc-kv-cache">--</span></div>
-            <div class="detail-item"><span class="label">Overhead</span><span class="value" id="calc-overhead">--</span></div>
-            <div class="detail-item"><span class="label">Total Memory</span><span class="value font-bold" id="calc-total">--</span></div>
-            <div class="detail-item"><span class="label">On-Disk Size</span><span class="value" id="calc-disk-size">--</span></div>
+        <section id="tab-benchmark" class="tab-content">
+          <div class="page-header">
+            <h2>Benchmark</h2>
           </div>
-          <div class="chart-container mt-4">
-            <canvas id="calc-breakdown-chart"></canvas>
+          <div class="controls">
+            <button class="btn" id="detect-runtimes-btn">Detect Runtimes</button>
+            <label>Runtime
+              <select id="bench-runtime-select" disabled><option value="">Detect runtimes first...</option></select>
+            </label>
+            <label>Model
+              <select id="bench-model-select" disabled><option value="">Select runtime first...</option></select>
+            </label>
+            <label>Prompt
+              <select id="bench-prompt-select">
+                <option value="default">Default</option>
+                <option value="coding">Coding</option>
+                <option value="reasoning">Reasoning</option>
+                <option value="creative">Creative</option>
+                <option value="json">JSON</option>
+                <option value="custom">Custom...</option>
+              </select>
+            </label>
+            <label>Runs
+              <input type="number" id="bench-runs-input" value="3" min="1" max="10" class="input-narrow">
+            </label>
+            <button class="btn" id="bench-start-btn" disabled>Start Benchmark</button>
+            <button class="btn btn-ghost" id="bench-stream-btn" disabled>Stream</button>
           </div>
-          <h3>Compatible Hardware</h3>
-          <div id="calc-hardware-table"></div>
-        </div>
+          <div id="bench-custom-prompt" class="hidden mt-2">
+            <textarea id="bench-custom-prompt-text" rows="3" placeholder="Enter your custom prompt..." class="w-full resize-v"></textarea>
+          </div>
+
+          <div class="bench-section mt-4" id="bench-throughput-section">
+            <div class="bench-section-toggle">
+              <label class="checkbox-label">
+                <input type="checkbox" id="bench-throughput-toggle"> Throughput Test
+              </label>
+            </div>
+            <div id="bench-throughput-controls" class="hidden">
+              <div class="controls">
+                <label>Concurrency
+                  <select id="bench-concurrency-select">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="4" selected>4</option>
+                    <option value="8">8</option>
+                    <option value="16">16</option>
+                    <option value="32">32</option>
+                  </select>
+                </label>
+                <label>Total Requests
+                  <input type="number" id="bench-total-requests" value="8" min="1" max="100" class="input-narrow">
+                </label>
+                <button class="btn" id="bench-throughput-start-btn" disabled>Start Throughput Test</button>
+              </div>
+            </div>
+          </div>
+          <div id="bench-throughput-results"></div>
+
+          <div class="bench-section mt-4" id="bench-compare-section">
+            <div class="bench-section-toggle">
+              <label class="checkbox-label">
+                <input type="checkbox" id="bench-compare-toggle"> Compare Mode
+              </label>
+            </div>
+            <div id="bench-compare-controls" class="hidden">
+              <div class="controls">
+                <label>Runtime A
+                  <select id="bench-compare-runtime-a" disabled><option value="">Detect runtimes first...</option></select>
+                </label>
+                <label>Runtime B
+                  <select id="bench-compare-runtime-b" disabled><option value="">Detect runtimes first...</option></select>
+                </label>
+                <button class="btn" id="bench-compare-start-btn" disabled>Compare Runtimes</button>
+              </div>
+            </div>
+          </div>
+          <div id="bench-compare-results"></div>
+
+          <div class="bench-section" id="bench-sweep-section">
+            <div class="bench-section-toggle">
+              <label class="checkbox-label">
+                <input type="checkbox" id="bench-sweep-toggle"> Sweep Mode
+              </label>
+            </div>
+            <div id="bench-sweep-controls" class="hidden">
+              <p class="text-muted mb-2 mt-0">Select models to include in sweep:</p>
+              <div id="bench-sweep-model-list" class="sweep-model-list">
+                <p class="placeholder">Detect runtimes and select one first.</p>
+              </div>
+              <button class="btn" id="bench-sweep-start-btn" disabled>Start Sweep</button>
+            </div>
+          </div>
+
+          <div id="bench-status"></div>
+          <div id="bench-stream-output" class="hidden">
+            <div class="detail-panel detail-panel--visible mb-4">
+              <div class="detail-grid" id="bench-stream-metrics">
+                <div class="detail-item"><span class="label">Tokens</span><span class="value" id="stream-token-count">0</span></div>
+                <div class="detail-item"><span class="label">tok/s</span><span class="value" id="stream-tok-sec">--</span></div>
+                <div class="detail-item"><span class="label">TTFT</span><span class="value" id="stream-ttft">--</span></div>
+                <div class="detail-item"><span class="label">Elapsed</span><span class="value" id="stream-elapsed">--</span></div>
+              </div>
+            </div>
+            <pre id="bench-stream-text" class="stream-pre"></pre>
+          </div>
+          <div id="bench-results"></div>
+          <div id="bench-sweep-results"></div>
+        </section>
+
+        <section id="tab-calculator" class="tab-content">
+          <div class="page-header">
+            <h2>VRAM Calculator</h2>
+          </div>
+          <div class="controls calculator-controls">
+            <label>Auto-fill from model
+              <select id="calc-model-select"><option value="">Custom parameters...</option></select>
+            </label>
+          </div>
+          <div class="calculator-grid">
+            <div class="calculator-inputs">
+              <h3>Model Parameters</h3>
+              <label>Parameters (Billion)
+                <input type="number" id="calc-params" value="7" min="0.1" max="1000" step="0.1">
+              </label>
+              <label>Bits per Weight
+                <input type="number" id="calc-bpw" value="4.85" min="1" max="32" step="0.05">
+              </label>
+              <label>Layers
+                <input type="number" id="calc-layers" value="32" min="1" max="200" step="1">
+              </label>
+              <label>KV Heads
+                <input type="number" id="calc-kv-heads" value="8" min="1" max="128" step="1">
+              </label>
+              <label>Head Dimension
+                <input type="number" id="calc-head-dim" value="128" min="32" max="512" step="8">
+              </label>
+              <label>Context Length
+                <input type="range" id="calc-context-range" min="7" max="18" value="13" step="0.1">
+                <span id="calc-context-label">8192</span>
+              </label>
+              <label>KV Cache Bits
+                <select id="calc-kv-bits">
+                  <option value="16" selected>FP16 (16-bit)</option>
+                  <option value="8">INT8 (8-bit)</option>
+                  <option value="4">INT4 (4-bit)</option>
+                </select>
+              </label>
+              <label>Inference Mode
+                <select id="calc-inference-mode">
+                  <option value="streaming" selected>Streaming (incremental)</option>
+                  <option value="batch">Batch (bulk processing)</option>
+                </select>
+              </label>
+            </div>
+            <div class="calculator-results">
+              <h3>Memory Estimate</h3>
+              <div id="calc-breakdown" class="detail-grid">
+                <div class="detail-item"><span class="label">Model Size</span><span class="value" id="calc-model-size">--</span></div>
+                <div class="detail-item"><span class="label">KV Cache</span><span class="value" id="calc-kv-cache">--</span></div>
+                <div class="detail-item"><span class="label">Overhead</span><span class="value" id="calc-overhead">--</span></div>
+                <div class="detail-item"><span class="label">Total Memory</span><span class="value font-bold" id="calc-total">--</span></div>
+                <div class="detail-item"><span class="label">On-Disk Size</span><span class="value" id="calc-disk-size">--</span></div>
+              </div>
+              <div class="chart-container mt-4">
+                <canvas id="calc-breakdown-chart"></canvas>
+              </div>
+              <h3>Compatible Hardware</h3>
+              <div id="calc-hardware-table"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-memory" class="tab-content">
+          <div class="page-header">
+            <h2>Memory Monitor</h2>
+          </div>
+
+          <div class="memory-gauge">
+            <div class="memory-bar">
+              <div class="memory-fill" id="memory-fill" style="width:0%"></div>
+            </div>
+            <div class="memory-gauge-label" id="memory-gauge-label">-- / -- GB</div>
+          </div>
+
+          <div class="memory-stats" id="memory-stats">
+            <div class="detail-item">
+              <span class="label">Used</span>
+              <span class="value" id="mem-used">--</span>
+            </div>
+            <div class="detail-item">
+              <span class="label">Free</span>
+              <span class="value" id="mem-free">--</span>
+            </div>
+            <div class="detail-item">
+              <span class="label">Total</span>
+              <span class="value" id="mem-total">--</span>
+            </div>
+            <div class="detail-item">
+              <span class="label">Usage</span>
+              <span class="value" id="mem-pct">--</span>
+            </div>
+            <div class="detail-item">
+              <span class="label">Pressure</span>
+              <span class="value" id="mem-pressure"><span class="pressure-badge">--</span></span>
+            </div>
+          </div>
+
+          <div class="memory-chart-container">
+            <h3>Usage History</h3>
+            <canvas id="memory-chart" height="200"></canvas>
+          </div>
+
+          <div class="memory-report" id="memory-report">
+            <h3>Memory Report</h3>
+            <p class="placeholder">Loading report...</p>
+          </div>
+        </section>
+
       </div>
-    </section>
-
-    <section id="tab-memory" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-memory">
-      <h2>Memory Monitor</h2>
-
-      <div class="memory-gauge">
-        <div class="memory-bar">
-          <div class="memory-fill" id="memory-fill" style="width:0%"></div>
-        </div>
-        <div class="memory-gauge-label" id="memory-gauge-label">-- / -- GB</div>
-      </div>
-
-      <div class="memory-stats" id="memory-stats">
-        <div class="detail-item">
-          <span class="label">Used</span>
-          <span class="value" id="mem-used">--</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">Free</span>
-          <span class="value" id="mem-free">--</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">Total</span>
-          <span class="value" id="mem-total">--</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">Usage</span>
-          <span class="value" id="mem-pct">--</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">Pressure</span>
-          <span class="value" id="mem-pressure"><span class="pressure-badge">--</span></span>
-        </div>
-      </div>
-
-      <div class="memory-chart-container">
-        <h3>Usage History</h3>
-        <canvas id="memory-chart" height="200"></canvas>
-      </div>
-
-      <div class="memory-report" id="memory-report">
-        <h3>Memory Report</h3>
-        <p class="placeholder">Loading report...</p>
-      </div>
-    </section>
-
-    <section id="tab-results" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-results">
-      <h2>Benchmark Results</h2>
-      <div id="results-controls" class="results-toolbar">
-        <div class="filter-pills" id="results-type-pills">
-          <button class="pill active" data-filter="">All</button>
-          <button class="pill" data-filter="speed">Speed</button>
-          <button class="pill" data-filter="quality">Quality</button>
-          <button class="pill" data-filter="eval">Eval</button>
-          <button class="pill" data-filter="sql">SQL</button>
-          <button class="pill" data-filter="throughput">Throughput</button>
-        </div>
-        <div class="filter-pills" id="results-runtime-pills"></div>
-        <div class="results-toolbar-right">
-          <input type="text" id="results-model-filter" placeholder="Filter models…" class="input-filter">
-          <button class="btn btn-secondary" id="results-refresh-btn">Refresh</button>
-        </div>
-        <div class="results-legend">
-          <span class="legend-item"><span class="legend-swatch swatch-pass"></span> Pass</span>
-          <span class="legend-item"><span class="legend-swatch swatch-fail"></span> Fail</span>
-          <span class="legend-item"><span class="legend-swatch swatch-error"></span> Error</span>
-        </div>
-      </div>
-      <div id="results-leaderboard"></div>
-      <div id="results-speed-charts" class="results-charts"></div>
-      <div id="results-scatter-chart" class="results-charts"></div>
-      <div id="results-quality-heatmap"></div>
-      <div id="results-eval-section"></div>
-      <div id="results-sql-heatmap"></div>
-      <div id="results-radar-chart" class="results-charts"></div>
-      <div id="results-model-details"></div>
-    </section>
-
-  </main>
-
-  <footer>
-    <div class="footer-content">
-      <span>Loca-LLAMA v0.1.0</span>
-      <span class="footer-sep">&middot;</span>
-      <span id="footer-hardware">detecting hardware…</span>
-      <span class="footer-sep">&middot;</span>
-      <a href="https://github.com/flong/loca-llama" target="_blank" rel="noopener">GitHub</a>
     </div>
-  </footer>
+  </div>
 
-  <script type="module" src="/js/main.js?v=2"></script>
+  <script type="module" src="/js/main.js?v=3"></script>
 </body>
 </html>

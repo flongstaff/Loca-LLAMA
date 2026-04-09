@@ -112,6 +112,7 @@ function renderRecTable() {
     { key: "memory_utilization_pct", label: "Util %" },
     { key: "tier", label: "Tier" },
     { key: "estimated_tok_per_sec", label: "Est. tok/s" },
+    { key: "benchmark_score", label: "Score" },
     { key: "max_context_k", label: "Max Ctx" },
   ];
 
@@ -132,7 +133,8 @@ function renderRecTable() {
         <td class="num">${r.total_memory_gb.toFixed(1)}</td>
         <td class="num">${r.memory_utilization_pct.toFixed(0)}%</td>
         <td><span class="badge ${tierToCssClass(r.tier)}">${escapeHtml(r.tier_label)}</span></td>
-        <td class="num">${r.estimated_tok_per_sec != null ? r.estimated_tok_per_sec.toFixed(1) : "—"}</td>
+        <td class="num">${r.estimated_tok_per_sec != null ? r.estimated_tok_per_sec.toFixed(1) : "\u2014"}</td>
+        <td class="num">${r.benchmark_score != null ? `<span class="rec-card-score">${r.benchmark_score.toFixed(0)}</span>` : "\u2014"}</td>
         <td class="num">${escapeHtml(r.max_context_k)}</td>
       </tr>`
     )
@@ -199,6 +201,7 @@ function showRecDetail(modelName) {
       <div class="detail-item"><span class="label">GPU Offload</span><span class="value">${result.offload_pct != null ? result.offload_pct.toFixed(0) + "%" : "—"}</span></div>
       <div class="detail-item"><span class="label">Context</span><span class="value">${(result.context_length / 1024).toFixed(0)}K</span></div>
       <div class="detail-item"><span class="label">Max Context</span><span class="value">${escapeHtml(result.max_context_k)}</span></div>
+      <div class="detail-item"><span class="label">Benchmark Score</span><span class="value">${result.benchmark_score != null ? `<span class="rec-card-score">${result.benchmark_score.toFixed(0)}/100</span>` : "\u2014"}</span></div>
     </div>`;
 }
 
