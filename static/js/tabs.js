@@ -1,7 +1,10 @@
+import { stopMemoryPolling, loadMemory } from "./memory.js";
 import { stopMemoryPoll as stopMyMacPoll, loadMyMac } from "./mymac.js";
 import { loadResults } from "./results.js";
+import { loadSettings } from "./settings.js";
 
 function switchTab(tabName) {
+  stopMemoryPolling();
   stopMyMacPoll();
 
   document.querySelectorAll("[data-tab]").forEach((btn) => {
@@ -13,7 +16,6 @@ function switchTab(tabName) {
   document.querySelectorAll(".tab-content").forEach((section) => {
     const isTarget = section.id === `tab-${tabName}`;
     if (isTarget) {
-      // Remove and re-add active class to re-trigger animation
       section.classList.remove("active");
       void section.offsetHeight; // force reflow
       section.classList.add("active");
@@ -22,8 +24,17 @@ function switchTab(tabName) {
     }
   });
 
+  // Update topbar breadcrumb
+  const crumb = document.getElementById("current-page");
+  if (crumb) {
+    const activeBtn = document.querySelector(`[data-tab="${tabName}"]`);
+    crumb.textContent = activeBtn?.getAttribute("title") || tabName;
+  }
+
+  if (tabName === "memory") loadMemory();
   if (tabName === "mymac") loadMyMac();
   if (tabName === "results") loadResults();
+  if (tabName === "settings") loadSettings();
 }
 
 export function initTabs() {
