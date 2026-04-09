@@ -22,7 +22,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initHub();
   initBenchmark();
   initResults();
-  initMemory();
   initCalculator();
   initRecommend();
 
