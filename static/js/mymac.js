@@ -1,13 +1,7 @@
 import { api } from "./api.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, tierToCssClass } from "./utils.js";
 
 let macData = null;
-
-const LLAMA_ASCII = `  ^__^
-  (oo)\\_______
-  (__)\\       )\\/\\
-      ||----w |
-      ||     ||`;
 
 export async function loadMyMac() {
   const container = document.getElementById("mymac-content");
@@ -18,101 +12,187 @@ export async function loadMyMac() {
     return;
   }
 
-  container.innerHTML = '<p class="loading">Detecting hardware…</p>';
-  memSection.innerHTML = "";
+  container.textContent = "";
+  const loadingP = document.createElement("p");
+  loadingP.className = "loading";
+  loadingP.textContent = "Detecting hardware…";
+  container.appendChild(loadingP);
+  memSection.textContent = "";
 
   try {
     const detect = await api.get("/hardware/detect");
     if (!detect.detected || !detect.name) {
-      container.innerHTML = '<p class="error-message">Could not detect Apple Silicon hardware. This feature requires a Mac with Apple Silicon.</p>';
+      container.textContent = "";
+      const errP = document.createElement("p");
+      errP.className = "error-message";
+      errP.textContent = "Could not detect Apple Silicon hardware. This feature requires a Mac with Apple Silicon.";
+      container.appendChild(errP);
       return;
     }
 
-    const [spec, mem] = await Promise.all([
+    const [spec, mem, recData] = await Promise.all([
       api.get(`/hardware/${encodeURIComponent(detect.name)}`),
       api.get("/memory/current"),
+      api.post("/recommend", { hardware_name: detect.name, use_case: "general" }).catch(() => null),
     ]);
 
     macData = { detect, spec, mem };
-    renderHardware(spec);
+    renderLanding(spec, recData);
     renderMemory(mem);
     startMemoryPoll();
-    loadTopModels(detect.name);
   } catch (err) {
-    container.innerHTML = `<p class="error-message">${escapeHtml(err.message)}</p>`;
+    container.textContent = "";
+    const errP = document.createElement("p");
+    errP.className = "error-message";
+    errP.textContent = err.message;
+    container.appendChild(errP);
   }
 }
 
-function renderHardware(spec) {
+function renderLanding(spec, recData) {
   const container = document.getElementById("mymac-content");
-  // All dynamic values are escaped via escapeHtml or are numeric properties from our own API
-  container.innerHTML = `
-    <div class="mymac-hero">
-      <pre class="hero-llama">${LLAMA_ASCII}</pre>
-      <div class="mymac-hero-text">
-        <p class="hero-tagline">Your Mac. Your models. No cloud required.</p>
-        <h3>${escapeHtml(spec.chip)}</h3>
-        <span class="badge comfortable">${escapeHtml(spec.name)}</span>
-        <p class="text-muted">${spec.memory_gb} GB unified memory &middot; ${spec.memory_bandwidth_gbs} GB/s bandwidth</p>
-      </div>
-    </div>
-    <div class="detail-grid compact">
-      <div class="detail-item"><span class="label">CPU</span><span class="value">${spec.cpu_cores} cores</span></div>
-      <div class="detail-item"><span class="label">GPU</span><span class="value">${spec.gpu_cores} cores</span></div>
-      <div class="detail-item"><span class="label">Neural Engine</span><span class="value">${spec.neural_engine_cores} cores</span></div>
-      <div class="detail-item"><span class="label">Usable for LLMs</span><span class="value">${spec.usable_memory_gb.toFixed(1)} GB</span></div>
-      <div class="detail-item"><span class="label">GPU TFLOPS</span><span class="value">${spec.gpu_tflops}</span></div>
-      <div class="detail-item"><span class="label">Bandwidth</span><span class="value">${spec.memory_bandwidth_gbs} GB/s</span></div>
-    </div>
-    <div id="mymac-top-models"></div>`;
-}
+  container.textContent = "";
 
-async function loadTopModels(hardwareName) {
-  const container = document.getElementById("mymac-top-models");
-  if (!container) return;
+  // Hero (compact)
+  const hero = document.createElement("div");
+  hero.className = "mymac-hero mymac-hero--compact";
+  const llama = document.createElement("pre");
+  llama.className = "hero-llama";
+  llama.textContent = "  ^__^\n  (oo)\\_______\n  (__)\\       )\\/\\\n      ||----w |\n      ||     ||";
+  const tagline = document.createElement("p");
+  tagline.className = "hero-tagline";
+  tagline.textContent = "Your Mac. Your models. No cloud required.";
+  hero.appendChild(llama);
+  hero.appendChild(tagline);
+  container.appendChild(hero);
 
-  try {
-    const resp = await api.post("/recommend", {
-      hardware_name: hardwareName,
-      use_case: "general",
-      top_n: 3,
+  // Top 3 recommendations
+  const recs = recData?.recommendations;
+  if (recs && recs.length > 0) {
+    const recSection = document.createElement("div");
+    recSection.className = "mymac-recs";
+
+    const recHeader = document.createElement("h3");
+    recHeader.textContent = "Top Models for Your Mac";
+    recSection.appendChild(recHeader);
+
+    const grid = document.createElement("div");
+    grid.className = "rec-card-grid";
+
+    const top3 = recs.slice(0, 3);
+    top3.forEach((r, i) => {
+      const card = document.createElement("div");
+      card.className = "rec-card";
+      if (i === 0) card.classList.add("rec-card--top");
+
+      const rank = document.createElement("span");
+      rank.className = "rec-card-rank";
+      rank.textContent = "#" + r.rank;
+
+      const name = document.createElement("div");
+      name.className = "rec-card-name";
+      name.textContent = r.model_name;
+
+      const quant = document.createElement("div");
+      quant.className = "rec-card-quant";
+      quant.textContent = r.quant_name;
+
+      const stats = document.createElement("div");
+      stats.className = "rec-card-stats";
+
+      const speed = document.createElement("span");
+      speed.className = "rec-card-stat";
+      speed.textContent = r.estimated_tok_per_sec != null
+        ? r.estimated_tok_per_sec.toFixed(1) + " tok/s"
+        : "\u2014";
+
+      const mem = document.createElement("span");
+      mem.className = "rec-card-stat";
+      mem.textContent = r.total_memory_gb.toFixed(1) + " GB";
+
+      const badge = document.createElement("span");
+      badge.className = "badge " + tierToCssClass(r.tier);
+      badge.textContent = r.tier_label;
+
+      stats.appendChild(speed);
+      stats.appendChild(mem);
+      stats.appendChild(badge);
+
+      card.appendChild(rank);
+      card.appendChild(name);
+      card.appendChild(quant);
+      card.appendChild(stats);
+
+      // "Benchmark" link
+      const link = document.createElement("button");
+      link.className = "btn btn-ghost rec-card-action";
+      link.textContent = "Benchmark \u2192";
+      link.addEventListener("click", () => {
+        const tab = document.querySelector("[data-tab=benchmark]");
+        if (tab) tab.click();
+      });
+      card.appendChild(link);
+
+      grid.appendChild(card);
     });
-    const models = resp.recommendations || [];
-    if (models.length === 0) return;
 
-    // All dynamic values escaped or numeric from our own API
-    container.innerHTML = `
-      <h4 class="section-label">Top Models for Your Mac</h4>
-      <div class="rec-cards">
-        ${models.map((m, i) => {
-          const tierClass = (m.tier || "comfortable").toLowerCase().replace(/\s+/g, "-");
-          const score = m.overall_score != null
-            ? `<span class="rec-card-score ${scoreClassFromPct(m.overall_score)}">${m.overall_score}%</span>`
-            : "";
-          return `
-            <div class="rec-card" style="--card-i:${i}">
-              <div class="rec-card-header">
-                <span class="rec-card-rank">#${i + 1}</span>
-                ${score}
-              </div>
-              <div class="rec-card-name">${escapeHtml(m.model || m.name || "")}</div>
-              <div class="rec-card-meta">
-                <span class="badge ${tierClass}">${escapeHtml(m.quant || "")}</span>
-                ${m.estimated_tps ? `<span class="text-muted">~${m.estimated_tps.toFixed(0)} tok/s</span>` : ""}
-              </div>
-            </div>`;
-        }).join("")}
-      </div>`;
-  } catch {
-    // Silent — recommendations are optional enhancement
+    recSection.appendChild(grid);
+
+    // "See all" link
+    const seeAll = document.createElement("button");
+    seeAll.className = "btn btn-ghost mt-2";
+    seeAll.textContent = "See all recommendations \u2192";
+    seeAll.addEventListener("click", () => {
+      const tab = document.querySelector("[data-tab=recommend]");
+      if (tab) tab.click();
+    });
+    recSection.appendChild(seeAll);
+
+    container.appendChild(recSection);
   }
-}
 
-function scoreClassFromPct(pct) {
-  if (pct >= 75) return "score-3";
-  if (pct >= 50) return "score-2";
-  if (pct >= 25) return "score-1";
-  return "score-0";
+  // Hardware strip (compact)
+  const hwHeader = document.createElement("div");
+  hwHeader.className = "mymac-header";
+  const h3 = document.createElement("h3");
+  h3.textContent = spec.chip;
+  const hwBadge = document.createElement("span");
+  hwBadge.className = "badge comfortable";
+  hwBadge.textContent = spec.name;
+  hwHeader.appendChild(h3);
+  hwHeader.appendChild(hwBadge);
+  container.appendChild(hwHeader);
+
+  const strip = document.createElement("div");
+  strip.className = "stats-strip";
+  const cells = [
+    ["CPU", spec.cpu_cores, "cores"],
+    ["GPU", spec.gpu_cores, "cores"],
+    ["Memory", spec.memory_gb, "GB"],
+    ["LLM Usable", spec.usable_memory_gb.toFixed(1), "GB"],
+    ["Bandwidth", spec.memory_bandwidth_gbs, "GB/s"],
+    ["TFLOPS", spec.gpu_tflops, ""],
+  ];
+  cells.forEach(([label, val, unit]) => {
+    const cell = document.createElement("div");
+    cell.className = "stat-cell";
+    const lbl = document.createElement("div");
+    lbl.className = "stat-label";
+    lbl.textContent = label;
+    const value = document.createElement("div");
+    value.className = "stat-val";
+    value.textContent = val + (unit ? " " : "");
+    if (unit) {
+      const u = document.createElement("span");
+      u.className = "unit";
+      u.textContent = unit;
+      value.appendChild(u);
+    }
+    cell.appendChild(lbl);
+    cell.appendChild(value);
+    strip.appendChild(cell);
+  });
+  container.appendChild(strip);
 }
 
 function renderMemory(data) {
@@ -123,19 +203,67 @@ function renderMemory(data) {
     : data.pressure === "warn" ? "pressure-warn"
     : "pressure-normal";
 
-  section.innerHTML = `
-    <h3>Live Memory</h3>
-    <div class="memory-gauge">
-      <div class="memory-bar">
-        <div class="memory-fill ${pressureClass}" style="width:${pct}%"></div>
-      </div>
-      <div class="memory-gauge-label">${data.used_gb.toFixed(1)} / ${data.total_gb.toFixed(1)} GB (${pct.toFixed(0)}%)</div>
-    </div>
-    <div class="detail-grid">
-      <div class="detail-item"><span class="label">Used</span><span class="value">${data.used_gb.toFixed(2)} GB</span></div>
-      <div class="detail-item"><span class="label">Free</span><span class="value">${data.free_gb.toFixed(2)} GB</span></div>
-      <div class="detail-item"><span class="label">Pressure</span><span class="value"><span class="pressure-badge ${pressureClass}">${escapeHtml(data.pressure)}</span></span></div>
-    </div>`;
+  section.textContent = "";
+
+  const h3 = document.createElement("h3");
+  h3.textContent = "Live Memory";
+  section.appendChild(h3);
+
+  const gauge = document.createElement("div");
+  gauge.className = "memory-gauge";
+
+  const bar = document.createElement("div");
+  bar.className = "memory-bar";
+  const fill = document.createElement("div");
+  fill.className = "memory-fill " + pressureClass;
+  fill.style.width = pct + "%";
+  bar.appendChild(fill);
+  gauge.appendChild(bar);
+
+  const label = document.createElement("div");
+  label.className = "memory-gauge-label";
+  label.textContent = `${data.used_gb.toFixed(1)} / ${data.total_gb.toFixed(1)} GB (${pct.toFixed(0)}%)`;
+  gauge.appendChild(label);
+  section.appendChild(gauge);
+
+  const grid = document.createElement("div");
+  grid.className = "detail-grid";
+
+  const items = [
+    ["Used", data.used_gb.toFixed(2) + " GB"],
+    ["Free", data.free_gb.toFixed(2) + " GB"],
+  ];
+  items.forEach(([lbl, val]) => {
+    const item = document.createElement("div");
+    item.className = "detail-item";
+    const labelEl = document.createElement("span");
+    labelEl.className = "label";
+    labelEl.textContent = lbl;
+    const valueEl = document.createElement("span");
+    valueEl.className = "value";
+    valueEl.textContent = val;
+    item.appendChild(labelEl);
+    item.appendChild(valueEl);
+    grid.appendChild(item);
+  });
+
+  // Pressure badge
+  const pressureItem = document.createElement("div");
+  pressureItem.className = "detail-item";
+  const pressureLabel = document.createElement("span");
+  pressureLabel.className = "label";
+  pressureLabel.textContent = "Pressure";
+  const pressureValue = document.createElement("span");
+  pressureValue.className = "value";
+  const badge = document.createElement("span");
+  badge.className = "pressure-badge " + pressureClass;
+  badge.textContent = data.pressure;
+  pressureValue.appendChild(badge);
+  pressureItem.appendChild(pressureLabel);
+  pressureItem.appendChild(pressureValue);
+  grid.appendChild(pressureItem);
+
+  section.appendChild(grid);
 }
 
 let mymacPollTimer = null;
