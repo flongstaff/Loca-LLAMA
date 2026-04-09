@@ -280,18 +280,56 @@ function _openModal() {
   btnRow.appendChild(saveBtn);
   modal.appendChild(btnRow);
 
+  // ARIA dialog attributes
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  title.id = "judge-modal-title";
+  modal.setAttribute("aria-labelledby", "judge-modal-title");
+
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
 
-  // Animate in
-  requestAnimationFrame(() => overlay.classList.add("visible"));
+  // Save trigger for focus return
+  overlay._triggerEl = document.activeElement;
+
+  // Focus trap + Escape key
+  const _handleKeyDown = (e) => {
+    if (e.key === "Escape") {
+      _closeModal();
+      return;
+    }
+    if (e.key === "Tab") {
+      const focusable = modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+  overlay.addEventListener("keydown", _handleKeyDown);
+
+  // Animate in and move focus
+  requestAnimationFrame(() => {
+    overlay.classList.add("visible");
+    closeBtn.focus();
+  });
 }
 
 function _closeModal() {
   const overlay = document.querySelector(".judge-overlay");
   if (!overlay) return;
+  const triggerEl = overlay._triggerEl;
   overlay.classList.remove("visible");
-  setTimeout(() => overlay.remove(), 200);
+  setTimeout(() => {
+    overlay.remove();
+    if (triggerEl && triggerEl.focus) triggerEl.focus();
+  }, 200);
 }
 
 function _createProviderCard(provider, isSelected) {

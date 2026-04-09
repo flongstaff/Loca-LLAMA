@@ -48,4 +48,47 @@ document.addEventListener("DOMContentLoaded", () => {
       const el = document.getElementById("footer-hardware");
       if (el) el.textContent = "localhost";
     });
+
+  // Footer tagline rotation
+  initFooterTaglines();
 });
+
+function initFooterTaglines() {
+  const taglines = [
+    "Built for Apple Silicon",
+    "No cloud required",
+    "Your Mac, your models",
+    "Locally grown inference",
+    "Keep your tokens local",
+  ];
+  const el = document.querySelector(".footer-tagline");
+  if (!el) return;
+  const textEl = el.querySelector(".tagline-text");
+  if (!textEl) return;
+
+  let idx = 0;
+  let cycling = false;
+
+  el.addEventListener("click", () => {
+    if (cycling) return;
+    cycling = true;
+    idx = (idx + 1) % taglines.length;
+
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      textEl.textContent = taglines[idx];
+      cycling = false;
+      return;
+    }
+
+    el.classList.add("cycling");
+    setTimeout(() => {
+      textEl.textContent = taglines[idx];
+      el.classList.remove("cycling");
+      el.classList.add("entering");
+      setTimeout(() => {
+        el.classList.remove("entering");
+        cycling = false;
+      }, 200);
+    }, 200);
+  });
+}

@@ -40,17 +40,25 @@ export function initResults() {
   const refreshBtn = document.getElementById("results-refresh-btn");
   if (refreshBtn) refreshBtn.addEventListener("click", () => { loaded = false; loadResults(); });
 
-  // Type filter pills
+  // Type filter pills with aria-pressed
   document.querySelectorAll("#results-type-pills .pill").forEach(pill => {
+    pill.setAttribute("aria-pressed", pill.classList.contains("active") ? "true" : "false");
     pill.addEventListener("click", () => {
-      document.querySelectorAll("#results-type-pills .pill").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll("#results-type-pills .pill").forEach(p => {
+        p.classList.remove("active");
+        p.setAttribute("aria-pressed", "false");
+      });
       pill.classList.add("active");
+      pill.setAttribute("aria-pressed", "true");
       applyFilters();
     });
   });
 
   const modelFilter = document.getElementById("results-model-filter");
-  if (modelFilter) modelFilter.addEventListener("input", applyFilters);
+  if (modelFilter) {
+    modelFilter.setAttribute("aria-label", "Filter models by name");
+    modelFilter.addEventListener("input", applyFilters);
+  }
 
   // Delegate to avoid inline onclick (blocked by CSP)
   document.addEventListener("click", (e) => {
@@ -60,15 +68,21 @@ export function initResults() {
     }
   });
 
-  // Export dropdown
+  // Export dropdown with ARIA
   const exportBtn = document.getElementById("results-export-btn");
   const exportMenu = document.getElementById("results-export-menu");
   if (exportBtn && exportMenu) {
+    exportBtn.setAttribute("aria-haspopup", "true");
+    exportBtn.setAttribute("aria-expanded", "false");
     exportBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      exportMenu.classList.toggle("hidden");
+      const isOpen = !exportMenu.classList.toggle("hidden");
+      exportBtn.setAttribute("aria-expanded", String(isOpen));
     });
-    document.addEventListener("click", () => exportMenu.classList.add("hidden"));
+    document.addEventListener("click", () => {
+      exportMenu.classList.add("hidden");
+      exportBtn.setAttribute("aria-expanded", "false");
+    });
     exportMenu.querySelectorAll(".export-option").forEach(opt => {
       opt.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -119,8 +133,8 @@ async function renderStatsStrip() {
     const stats = [
       { value: summary.model_count, label: "Models" },
       { value: summary.total_results, label: "Results" },
-      { value: `${summary.best_overall.score}%`, label: "Best Score" },
-      { value: `${summary.fastest.tokens_per_second} t/s`, label: "Fastest" },
+      { value: `${summary.best_overall.score}%`, label: "Top Composite" },
+      { value: `${summary.fastest.tokens_per_second} tok/s`, label: "Fastest" },
     ];
     for (const s of stats) {
       const div = document.createElement("div");
@@ -186,7 +200,7 @@ function renderSummary() {
   strong.textContent = best.model;
   const score = document.createElement("span");
   score.className = "text-muted";
-  score.textContent = ` (${best.overall_score.toFixed(0)} pts${speedStr})`;
+  score.textContent = ` (${best.overall_score.toFixed(0)} / 100${speedStr})`;
   el.appendChild(text);
   el.appendChild(strong);
   el.appendChild(score);
@@ -195,14 +209,110 @@ function renderSummary() {
 function renderAll() {
   renderSummary();
   renderLeaderboard();
-  renderSpeedCharts();
-  renderSpeedQualityScatter();
-  renderQualityHeatmap();
-  renderEvalSection();
-  renderSqlHeatmap();
-  renderModelRadar();
-  renderCategoryFingerprints();
-  renderModelDetails();
+  renderSectionNav();
+
+  // Lazy-render remaining sections via IntersectionObserver
+  const lazyTargets = [
+    { id: "results-speed-charts", render: renderSpeedCharts, h: "260px" },
+    { id: "results-scatter-chart", render: renderSpeedQualityScatter, h: "380px" },
+    { id: "results-quality-heatmap", render: renderQualityHeatmap, h: "400px" },
+    { id: "results-eval-section", render: renderEvalSection, h: "300px" },
+    { id: "results-sql-heatmap", render: renderSqlHeatmap, h: "400px" },
+    { id: "results-radar-chart", render: renderModelRadar, h: "380px" },
+    { id: "results-fingerprints", render: renderCategoryFingerprints, h: "300px" },
+    { id: "results-model-details", render: renderModelDetails, h: "500px" },
+  ];
+
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        const target = lazyTargets.find(t => t.id === entry.target.id);
+        if (target) {
+          target.render();
+          observer.unobserve(entry.target);
+        }
+      }
+    }
+  }, { rootMargin: "200px" });
+
+  for (const t of lazyTargets) {
+    const el = document.getElementById(t.id);
+    if (el) {
+      if (!el.children.length) {
+        const skel = document.createElement("div");
+        skel.className = "skeleton";
+        skel.style.height = t.h;
+        skel.style.margin = "var(--space-3) 0";
+        el.appendChild(skel);
+      }
+      observer.observe(el);
+    }
+  }
+}
+
+// ── Section Navigation ──────────────────────────────────────────────
+
+function renderSectionNav() {
+  let nav = document.getElementById("results-section-nav");
+  if (!nav) {
+    nav = document.createElement("div");
+    nav.id = "results-section-nav";
+    nav.className = "results-sections-nav";
+    const toolbar = document.getElementById("results-controls");
+    if (toolbar) toolbar.parentNode.insertBefore(nav, toolbar.nextSibling);
+  }
+
+  const sections = [
+    { id: "results-leaderboard", label: "Leaderboard" },
+    { id: "results-speed-charts", label: "Speed" },
+    { id: "results-scatter-chart", label: "Speed vs Quality" },
+    { id: "results-quality-heatmap", label: "Quality" },
+    { id: "results-eval-section", label: "Eval" },
+    { id: "results-sql-heatmap", label: "SQL" },
+    { id: "results-radar-chart", label: "Comparison Radar" },
+    { id: "results-model-details", label: "Model Cards" },
+  ];
+
+  nav.textContent = "";
+  for (const s of sections) {
+    const a = document.createElement("a");
+    a.className = "section-link";
+    a.href = `#${s.id}`;
+    a.dataset.section = s.id;
+    a.textContent = s.label;
+    nav.appendChild(a);
+  }
+
+  nav.addEventListener("click", (e) => {
+    const link = e.target.closest(".section-link");
+    if (!link) return;
+    e.preventDefault();
+    const target = document.getElementById(link.dataset.section);
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  // IntersectionObserver to highlight active section
+  const sectionObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        nav.querySelectorAll(".section-link").forEach(l => l.classList.remove("active"));
+        const activeLink = nav.querySelector(`[data-section="${entry.target.id}"]`);
+        if (activeLink) activeLink.classList.add("active");
+      }
+    }
+  }, { rootMargin: "-20% 0px -70% 0px" });
+
+  for (const s of sections) {
+    const el = document.getElementById(s.id);
+    if (el) sectionObserver.observe(el);
+  }
+}
+
+// ── Model Size Badge Helper ─────────────────────────────────────────
+
+function extractModelSize(name) {
+  const match = name.match(/(\d+(?:\.\d+)?)[Bb](?:-[A-Za-z0-9]+)?/);
+  return match ? match[0] : null;
 }
 
 // ── Leaderboard ─────────────────────────────────────────────────────
@@ -246,7 +356,7 @@ function renderLeaderboard() {
 
       // Build metric pills with score classes
       const metric = (val, cls) => `<span class="lb-metric ${cls}">${val}</span>`;
-      const spd = sc.speed ? metric(`${sc.speed.tokens_per_second} t/s`, scoreClass(sc.speed.tokens_per_second / maxSpeed)) : metric("—", "na");
+      const spd = sc.speed ? metric(`${sc.speed.tokens_per_second} tok/s`, scoreClass(sc.speed.tokens_per_second / maxSpeed)) : metric("—", "na");
       const qual = sc.quality ? metric(`${(sc.quality.pass_rate * 100).toFixed(0)}%`, scoreClass(sc.quality.pass_rate)) : metric("—", "na");
       const evalBenches = sc.eval ? Object.values(sc.eval) : [];
       const evalAvg = evalBenches.length ? evalBenches.reduce((a, b) => a + b.score, 0) / evalBenches.length : -1;
@@ -254,7 +364,7 @@ function renderLeaderboard() {
       const sqlPill = sc.sql ? metric(`${sc.sql.total_pass}/${sc.sql.total_questions}`, scoreClass(sc.sql.pass_rate)) : metric("—", "na");
       const rwPill = sc.realworld ? metric(`${(sc.realworld.pass_rate * 100).toFixed(0)}%`, scoreClass(sc.realworld.pass_rate)) : metric("—", "na");
       const tpVal = sc.throughput ? (sc.throughput.throughput_tps || sc.throughput.tokens_per_second || 0) : 0;
-      const tpPill = sc.throughput ? metric(`${tpVal.toFixed(0)} t/s`, scoreClass(tpVal / maxTp)) : metric("—", "na");
+      const tpPill = sc.throughput ? metric(`${tpVal.toFixed(0)} tok/s`, scoreClass(tpVal / maxTp)) : metric("—", "na");
 
       // Rank & row styling
       const rankCls = rank === 1 ? "lb-rank-1" : rank === 2 ? "lb-rank-2" : rank === 3 ? "lb-rank-3" : "lb-rank-n";
@@ -263,7 +373,7 @@ function renderLeaderboard() {
       const barColor = sc.overall_score >= 70 ? "bar-high" : sc.overall_score >= 40 ? "bar-mid" : "bar-low";
 
       rows += `<tr class="${rowCls}" style="--row-i:${rank - 1}" data-model="${escapeHtml(sc.model)}" data-runtime="${escapeHtml(sc.runtime || "")}" data-category="${escapeHtml(cat)}">
-        <td class="model-name"><span class="lb-rank ${rankCls}">#${rank}</span> ${icon}${escapeHtml(sc.model)}</td>
+        <td class="model-name"><span class="lb-rank ${rankCls}">#${rank}</span> ${icon}${escapeHtml(sc.model)}${(() => { const sz = extractModelSize(sc.model); return sz ? ` <span class="badge badge-sm">${escapeHtml(sz)}</span>` : ""; })()}</td>
         <td><span class="lb-overall">${sc.overall_score.toFixed(0)}</span></td>
         <td class="lb-bar-cell"><div class="lb-bar-track"><div class="lb-bar-fill ${barColor}" style="width:${barPct}%"></div></div></td>
         <td>${spd}</td>
@@ -281,8 +391,8 @@ function renderLeaderboard() {
     <h3>Model Leaderboard</h3>
     <table id="results-leaderboard-table">
       <thead><tr>
-        <th>Model</th><th class="sortable" data-col="1">Overall</th><th>Score</th><th class="sortable" data-col="3">Speed</th>
-        <th class="sortable" data-col="4">Quality</th><th class="sortable" data-col="5">Eval</th><th class="sortable" data-col="6">SQL</th><th class="sortable" data-col="7">Realworld</th><th class="sortable" data-col="8">Throughput</th><th>Runtime</th>
+        <th>Model</th><th class="sortable" data-col="1">Composite</th><th></th><th class="sortable" data-col="3">Speed</th>
+        <th class="sortable" data-col="4">Quality</th><th class="sortable" data-col="5">Standard Evals</th><th class="sortable" data-col="6">SQL</th><th class="sortable" data-col="7">Real-World</th><th class="sortable" data-col="8">Throughput</th><th>Runtime</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
@@ -311,15 +421,22 @@ function renderLeaderboard() {
     tr.style.setProperty("--row-i", i);
   });
 
-  // Sortable column headers
+  // Sortable column headers (click + keyboard)
   const table = document.getElementById("results-leaderboard-table");
   if (table) {
     table.querySelectorAll("th.sortable").forEach(th => {
-      th.addEventListener("click", () => {
+      th.setAttribute("tabindex", "0");
+      th.setAttribute("aria-sort", "none");
+
+      const doSort = () => {
         const col = parseInt(th.dataset.col, 10);
         const isAsc = th.classList.contains("sort-asc");
-        table.querySelectorAll("th.sortable").forEach(h => h.classList.remove("sort-asc", "sort-desc"));
+        table.querySelectorAll("th.sortable").forEach(h => {
+          h.classList.remove("sort-asc", "sort-desc");
+          h.setAttribute("aria-sort", "none");
+        });
         th.classList.add(isAsc ? "sort-desc" : "sort-asc");
+        th.setAttribute("aria-sort", isAsc ? "descending" : "ascending");
         const tbody = table.querySelector("tbody");
         const dataRows = [...tbody.querySelectorAll("tr:not(.category-header)")];
         dataRows.sort((a, b) => {
@@ -329,9 +446,16 @@ function renderLeaderboard() {
           const bVal = parseFloat(bText) || 0;
           return isAsc ? aVal - bVal : bVal - aVal;
         });
-        // Remove category headers and re-append sorted rows
         tbody.querySelectorAll(".category-header").forEach(ch => ch.remove());
         for (const row of dataRows) tbody.appendChild(row);
+      };
+
+      th.addEventListener("click", doSort);
+      th.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          doSort();
+        }
       });
     });
   }

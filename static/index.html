@@ -53,40 +53,40 @@
     <div class="shell-body">
 
       <!-- ── Sidebar ──────────────────────────────────────────── -->
-      <nav class="sidebar">
+      <nav class="sidebar" role="tablist" aria-label="Main navigation">
         <span class="sidebar-group-label">Explore</span>
-        <button class="sidebar-btn active" data-tab="mymac" title="My Mac" aria-label="My Mac">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+        <button class="sidebar-btn active" data-tab="mymac" role="tab" id="tab-btn-mymac" aria-selected="true" aria-controls="tab-mymac" title="My Mac" aria-label="My Mac">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg><span class="sidebar-label">My Mac</span>
         </button>
-        <button class="sidebar-btn" data-tab="whatcanrun" title="What Can I Run?" aria-label="What Can I Run?">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        <button class="sidebar-btn" data-tab="whatcanrun" role="tab" id="tab-btn-whatcanrun" aria-selected="false" aria-controls="tab-whatcanrun" title="What Can I Run?" aria-label="What Can I Run?">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg><span class="sidebar-label">What Can I Run?</span>
         </button>
-        <button class="sidebar-btn" data-tab="models" title="Models" aria-label="Models">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        <button class="sidebar-btn" data-tab="models" role="tab" id="tab-btn-models" aria-selected="false" aria-controls="tab-models" title="Models" aria-label="Models">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg><span class="sidebar-label">Models</span>
         </button>
-        <button class="sidebar-btn" data-tab="local" title="Local Models" aria-label="Local Models">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <button class="sidebar-btn" data-tab="local" role="tab" id="tab-btn-local" aria-selected="false" aria-controls="tab-local" title="Local Models" aria-label="Local Models">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span class="sidebar-label">Local</span>
         </button>
-        <button class="sidebar-btn" data-tab="hub" title="HuggingFace" aria-label="HuggingFace">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <button class="sidebar-btn" data-tab="hub" role="tab" id="tab-btn-hub" aria-selected="false" aria-controls="tab-hub" title="HuggingFace" aria-label="HuggingFace">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><span class="sidebar-label">HuggingFace</span>
         </button>
         <span class="sidebar-group-label">Test</span>
-        <button class="sidebar-btn" data-tab="benchmark" title="Benchmark" aria-label="Benchmark">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 2L3 14h8l-1 8 10-12h-8z"/></svg>
+        <button class="sidebar-btn" data-tab="benchmark" role="tab" id="tab-btn-benchmark" aria-selected="false" aria-controls="tab-benchmark" title="Benchmark" aria-label="Benchmark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 2L3 14h8l-1 8 10-12h-8z"/></svg><span class="sidebar-label">Benchmark</span>
         </button>
-        <button class="sidebar-btn" data-tab="results" title="Benchmark Results" aria-label="Benchmark Results">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+        <button class="sidebar-btn" data-tab="results" role="tab" id="tab-btn-results" aria-selected="false" aria-controls="tab-results" title="Benchmark Results" aria-label="Benchmark Results">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg><span class="sidebar-label">Results</span>
         </button>
         <div style="flex:1"></div>
-        <button class="sidebar-btn" data-tab="settings" title="Settings" aria-label="Settings">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        <button class="sidebar-btn" data-tab="settings" role="tab" id="tab-btn-settings" aria-selected="false" aria-controls="tab-settings" title="Settings" aria-label="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg><span class="sidebar-label">Settings</span>
         </button>
       </nav>
 
       <!-- ── Main Content ─────────────────────────────────────── -->
       <main class="shell-main">
 
-        <section id="tab-mymac" class="tab-content active">
+        <section id="tab-mymac" class="tab-content active" role="tabpanel" aria-labelledby="tab-btn-mymac" tabindex="0">
           <div class="page-header">
             <h2>My Mac</h2>
           </div>
@@ -94,7 +94,7 @@
           <div id="mymac-memory" class="mt-4"></div>
         </section>
 
-        <section id="tab-whatcanrun" class="tab-content">
+        <section id="tab-whatcanrun" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-whatcanrun" tabindex="0">
           <div class="page-header">
             <h2>What Can I Run?</h2>
           </div>
@@ -228,7 +228,7 @@
           <div id="wcr-detail" class="detail-panel hidden"></div>
         </section>
 
-        <section id="tab-models" class="tab-content">
+        <section id="tab-models" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-models" tabindex="0">
           <div class="page-header">
             <h2>Model Database</h2>
           </div>
@@ -253,7 +253,7 @@
           </div>
         </section>
 
-        <section id="tab-local" class="tab-content">
+        <section id="tab-local" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-local" tabindex="0">
           <div class="page-header">
             <h2>Local Models</h2>
           </div>
@@ -268,7 +268,7 @@
           <div id="scan-results"></div>
         </section>
 
-        <section id="tab-hub" class="tab-content">
+        <section id="tab-hub" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-hub" tabindex="0">
           <div class="page-header">
             <h2>HuggingFace Search</h2>
           </div>
@@ -295,7 +295,7 @@
           <div id="hub-files" class="detail-panel hidden"></div>
         </section>
 
-        <section id="tab-benchmark" class="tab-content">
+        <section id="tab-benchmark" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-benchmark" tabindex="0">
           <div class="page-header">
             <h2>Benchmark</h2>
           </div>
@@ -412,7 +412,7 @@
           <div id="bench-sweep-results"></div>
         </section>
 
-        <section id="tab-results" class="tab-content">
+        <section id="tab-results" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-results" tabindex="0">
           <div class="page-header">
             <h2>Benchmark Results</h2>
             <div id="results-stats-strip" class="stats-strip"></div>
@@ -422,22 +422,22 @@
               <button class="pill active" data-filter="">All</button>
               <button class="pill" data-filter="speed">Speed</button>
               <button class="pill" data-filter="quality">Quality</button>
-              <button class="pill" data-filter="eval">Eval</button>
+              <button class="pill" data-filter="eval">Standard Evals</button>
               <button class="pill" data-filter="sql">SQL</button>
               <button class="pill" data-filter="throughput">Throughput</button>
-              <button class="pill" data-filter="realworld">Realworld</button>
+              <button class="pill" data-filter="realworld">Real-World</button>
             </div>
             <div class="filter-pills" id="results-runtime-pills"></div>
             <div class="results-toolbar-right">
-              <input type="text" id="results-model-filter" placeholder="Filter models..." class="input-filter">
+              <input type="text" id="results-model-filter" placeholder="Filter by model name..." class="input-filter">
               <button class="btn btn-secondary" id="results-refresh-btn">Refresh</button>
               <div class="export-dropdown" id="results-export-dropdown">
-                <button class="btn btn-ghost" id="results-export-btn">Export</button>
+                <button class="btn btn-ghost" id="results-export-btn">Export Results</button>
                 <div class="export-menu hidden" id="results-export-menu">
                   <button class="export-option" data-format="html">HTML Report</button>
                   <button class="export-option" data-format="json">JSON</button>
                   <button class="export-option" data-format="csv">CSV</button>
-                  <button class="export-option" data-format="realworld">Realworld Report</button>
+                  <button class="export-option" data-format="realworld">Real-World Coding Report</button>
                 </div>
               </div>
             </div>
@@ -459,7 +459,7 @@
           <div id="results-model-details"></div>
         </section>
 
-        <section id="tab-settings" class="tab-content">
+        <section id="tab-settings" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-settings" tabindex="0">
           <div class="page-header">
             <h2>Settings</h2>
           </div>
@@ -474,7 +474,7 @@
       <div class="footer-content">
         <span>loca-llama v0.1.0</span>
         <span class="footer-sep">&middot;</span>
-        <span>Built for Apple Silicon</span>
+        <span class="footer-tagline" title="Click for more"><span class="tagline-text">Built for Apple Silicon</span></span>
         <span class="footer-sep">&middot;</span>
         <span id="footer-hardware">localhost</span>
         <span class="footer-sep">&middot;</span>

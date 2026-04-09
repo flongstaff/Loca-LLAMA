@@ -53,7 +53,65 @@ function renderLanding(spec, recData) {
   const container = document.getElementById("mymac-content");
   container.textContent = "";
 
-  // Hero (compact)
+  // 1. Hardware identity — show first so users see their specs before recommendations
+  const hwHeader = document.createElement("div");
+  hwHeader.className = "mymac-header";
+  const h3 = document.createElement("h3");
+  h3.textContent = spec.chip;
+
+  // Hardware spec pill badges
+  const hwPills = document.createElement("div");
+  hwPills.className = "hw-pills";
+  const specs = [
+    { label: spec.name, cls: "accent" },
+    { label: spec.memory_gb + " GB", cls: "" },
+    { label: spec.memory_bandwidth_gbs + " GB/s", cls: "" },
+    { label: spec.gpu_cores + " GPU cores", cls: "" },
+  ];
+  for (const s of specs) {
+    const pill = document.createElement("span");
+    pill.className = "hw-pill" + (s.cls ? " hw-pill--" + s.cls : "");
+    pill.textContent = s.label;
+    hwPills.appendChild(pill);
+  }
+
+  hwHeader.appendChild(h3);
+  hwHeader.appendChild(hwPills);
+  container.appendChild(hwHeader);
+
+  // Stats strip
+  const strip = document.createElement("div");
+  strip.className = "stats-strip";
+  const cells = [
+    ["CPU", spec.cpu_cores, "cores"],
+    ["GPU", spec.gpu_cores, "cores"],
+    ["Memory", spec.memory_gb, "GB"],
+    ["Available for LLMs", spec.usable_memory_gb.toFixed(1), "GB"],
+    ["Bandwidth", spec.memory_bandwidth_gbs, "GB/s"],
+    ["GPU TFLOPS", spec.gpu_tflops, ""],
+  ];
+  for (const [label, val, unit] of cells) {
+    const cell = document.createElement("div");
+    cell.className = "stat-cell";
+    const lbl = document.createElement("div");
+    lbl.className = "stat-label";
+    lbl.textContent = label;
+    const value = document.createElement("div");
+    value.className = "stat-val";
+    value.textContent = val + (unit ? " " : "");
+    if (unit) {
+      const u = document.createElement("span");
+      u.className = "unit";
+      u.textContent = unit;
+      value.appendChild(u);
+    }
+    cell.appendChild(lbl);
+    cell.appendChild(value);
+    strip.appendChild(cell);
+  }
+  container.appendChild(strip);
+
+  // 2. Hero tagline
   const hero = document.createElement("div");
   hero.className = "mymac-hero mymac-hero--compact";
   const llama = document.createElement("pre");
@@ -66,7 +124,7 @@ function renderLanding(spec, recData) {
   hero.appendChild(tagline);
   container.appendChild(hero);
 
-  // Top 3 recommendations
+  // 3. Top 3 recommendations
   const recs = recData?.recommendations;
   if (recs && recs.length > 0) {
     const recSection = document.createElement("div");
@@ -83,6 +141,7 @@ function renderLanding(spec, recData) {
     top3.forEach((r, i) => {
       const card = document.createElement("div");
       card.className = "rec-card";
+      card.style.setProperty("--card-i", i);
       if (i === 0) card.classList.add("rec-card--top");
 
       const rank = document.createElement("span");
@@ -123,7 +182,6 @@ function renderLanding(spec, recData) {
       card.appendChild(quant);
       card.appendChild(stats);
 
-      // "Benchmark" link
       const link = document.createElement("button");
       link.className = "btn btn-ghost rec-card-action";
       link.textContent = "Benchmark \u2192";
@@ -138,61 +196,17 @@ function renderLanding(spec, recData) {
 
     recSection.appendChild(grid);
 
-    // "See all" link
     const seeAll = document.createElement("button");
     seeAll.className = "btn btn-ghost mt-2";
     seeAll.textContent = "See all recommendations \u2192";
     seeAll.addEventListener("click", () => {
-      const tab = document.querySelector("[data-tab=recommend]");
+      const tab = document.querySelector("[data-tab=whatcanrun]");
       if (tab) tab.click();
     });
     recSection.appendChild(seeAll);
 
     container.appendChild(recSection);
   }
-
-  // Hardware strip (compact)
-  const hwHeader = document.createElement("div");
-  hwHeader.className = "mymac-header";
-  const h3 = document.createElement("h3");
-  h3.textContent = spec.chip;
-  const hwBadge = document.createElement("span");
-  hwBadge.className = "badge comfortable";
-  hwBadge.textContent = spec.name;
-  hwHeader.appendChild(h3);
-  hwHeader.appendChild(hwBadge);
-  container.appendChild(hwHeader);
-
-  const strip = document.createElement("div");
-  strip.className = "stats-strip";
-  const cells = [
-    ["CPU", spec.cpu_cores, "cores"],
-    ["GPU", spec.gpu_cores, "cores"],
-    ["Memory", spec.memory_gb, "GB"],
-    ["LLM Usable", spec.usable_memory_gb.toFixed(1), "GB"],
-    ["Bandwidth", spec.memory_bandwidth_gbs, "GB/s"],
-    ["TFLOPS", spec.gpu_tflops, ""],
-  ];
-  cells.forEach(([label, val, unit]) => {
-    const cell = document.createElement("div");
-    cell.className = "stat-cell";
-    const lbl = document.createElement("div");
-    lbl.className = "stat-label";
-    lbl.textContent = label;
-    const value = document.createElement("div");
-    value.className = "stat-val";
-    value.textContent = val + (unit ? " " : "");
-    if (unit) {
-      const u = document.createElement("span");
-      u.className = "unit";
-      u.textContent = unit;
-      value.appendChild(u);
-    }
-    cell.appendChild(lbl);
-    cell.appendChild(value);
-    strip.appendChild(cell);
-  });
-  container.appendChild(strip);
 }
 
 function renderMemory(data) {
@@ -206,7 +220,7 @@ function renderMemory(data) {
   section.textContent = "";
 
   const h3 = document.createElement("h3");
-  h3.textContent = "Live Memory";
+  h3.textContent = "Memory Usage (Live)";
   section.appendChild(h3);
 
   const gauge = document.createElement("div");
@@ -257,7 +271,8 @@ function renderMemory(data) {
   pressureValue.className = "value";
   const badge = document.createElement("span");
   badge.className = "pressure-badge " + pressureClass;
-  badge.textContent = data.pressure;
+  const pressureText = data.pressure === "warn" ? "Warning" : data.pressure.charAt(0).toUpperCase() + data.pressure.slice(1);
+  badge.textContent = pressureText;
   pressureValue.appendChild(badge);
   pressureItem.appendChild(pressureLabel);
   pressureItem.appendChild(pressureValue);
@@ -292,4 +307,27 @@ export function stopMemoryPoll() {
 
 export function initMyMac() {
   // Loads on-demand when tab is switched to
+  _initLlamaBlink();
+}
+
+// ── Llama Blink Easter Egg ──────────────────────────────────────────
+
+function _initLlamaBlink() {
+  const BLINK_MIN = 4000;
+  const BLINK_MAX = 6000;
+  const BLINK_MS = 150;
+
+  function schedule() {
+    const delay = BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN);
+    setTimeout(() => {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) { schedule(); return; }
+      const el = document.querySelector(".hero-llama");
+      if (!el || !el.closest(".tab-content.active")) { schedule(); return; }
+      const original = el.textContent;
+      el.textContent = original.replace("(oo)", "(--)");
+      setTimeout(() => { el.textContent = original; schedule(); }, BLINK_MS);
+    }, delay);
+  }
+
+  schedule();
 }

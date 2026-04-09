@@ -37,7 +37,29 @@ function switchTab(tabName) {
 }
 
 export function initTabs() {
-  document.querySelectorAll("[data-tab]").forEach((btn) => {
+  const tabs = [...document.querySelectorAll("[data-tab][role=tab]")];
+
+  for (const btn of tabs) {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-  });
+  }
+
+  // Arrow key navigation within tablist (WAI-ARIA pattern)
+  const tablist = document.querySelector("[role=tablist]");
+  if (tablist) {
+    tablist.addEventListener("keydown", (e) => {
+      if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx < 0) return;
+      let next;
+      if (e.key === "ArrowDown") next = tabs[(idx + 1) % tabs.length];
+      else if (e.key === "ArrowUp") next = tabs[(idx - 1 + tabs.length) % tabs.length];
+      else if (e.key === "Home") next = tabs[0];
+      else if (e.key === "End") next = tabs[tabs.length - 1];
+      if (next) {
+        next.focus();
+        next.click();
+      }
+    });
+  }
 }
