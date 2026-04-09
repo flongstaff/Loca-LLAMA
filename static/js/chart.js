@@ -66,7 +66,7 @@ export function setupCanvas(canvas, displayHeight = 200) {
 export function getThemeColors() {
   const style = getComputedStyle(document.documentElement);
   return {
-    border: style.getPropertyValue("--border").trim() || "#2d3148",
+    border: style.getPropertyValue("--border").trim() || "#3c3935",
     textMuted: style.getPropertyValue("--text-muted").trim() || "#8b8fa8",
     accent: style.getPropertyValue("--accent").trim() || "#6c8cff",
   };
@@ -154,7 +154,7 @@ export function drawTimeLabels(ctx, pad, w, h, timestamps, maxSlots, formatFn) {
 // ── Chart color palette ──────────────────────────────────────────────
 
 const BAR_PALETTE = [
-  "#6c8cff", "#4caf50", "#ff9800", "#e91e63", "#00bcd4", "#9c27b0",
+  "#e07040", "#5ca85c", "#d0a040", "#c44848", "#6a9ec0", "#a07cc0", "#c08050", "#5cb0a0",
 ];
 
 function getBarColor(index, customColors) {
@@ -763,7 +763,7 @@ export function drawScatterPlot(canvas, data, options = {}) {
   }
 
   // Plot points
-  const palette = ["#6c8cff", "#22c55e", "#f59e0b", "#e91e63", "#00bcd4", "#9c27b0", "#ff5722", "#607d8b"];
+  const palette = ["#e07040", "#5ca85c", "#d0a040", "#c44848", "#6a9ec0", "#a07cc0", "#c08050", "#5cb0a0"];
   data.forEach((d, i) => {
     const x = pad.left + ((d.x - xMin) / (xMax - xMin)) * w;
     const y = pad.top + h - ((d.y - yMin) / (yMax - yMin)) * h;

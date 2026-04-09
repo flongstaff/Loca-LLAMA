@@ -2,6 +2,7 @@ import { stopMemoryPolling, loadMemory } from "./memory.js";
 import { stopMemoryPoll as stopMyMacPoll, loadMyMac } from "./mymac.js";
 import { loadResults } from "./results.js";
 import { loadSettings } from "./settings.js";
+import { loadBenchmark } from "./benchmark.js";
 
 function switchTab(tabName) {
   stopMemoryPolling();
@@ -35,6 +36,7 @@ function switchTab(tabName) {
   if (tabName === "mymac") loadMyMac();
   if (tabName === "results") loadResults();
   if (tabName === "settings") loadSettings();
+  if (tabName === "benchmark") loadBenchmark();
 }
 
 export function initTabs() {

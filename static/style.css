@@ -1,13 +1,48 @@
-/* loca-llama — stone theme (inspired by cupel) */
+/* loca-llama — ember theme (cupel-inspired) */
 
-@import url('https://fonts.googleapis.com/css2?family=Anybody:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
+/* ── Self-Hosted Fonts ─────────────────────────────────────────────── */
+
+@font-face {
+  font-family: 'Anybody';
+  src: url('/fonts/Anybody-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
 
 /* ── Shared Tokens ──────────────────────────────────────────────────── */
 
 :root {
-  --font: 'IBM Plex Mono', 'SF Mono', 'Fira Code', monospace;
+  --font: 'Anybody', 'Inter', -apple-system, sans-serif;
   --font-label: 'Anybody', 'Inter', -apple-system, sans-serif;
-  --mono: 'IBM Plex Mono', 'SF Mono', 'Fira Code', monospace;
+  --mono: 'IBM Plex Mono', 'JetBrains Mono', 'SF Mono', monospace;
 
   --text-xs: 0.7rem;
   --text-sm: 0.8rem;
@@ -31,50 +66,51 @@
   --transition: 0.25s ease;
 
   /* Tier colors */
-  --tier-full-gpu: #4caf50;
-  --tier-comfortable: #66bb6a;
-  --tier-tight-fit: #d4a030;
-  --tier-partial: #d46a3a;
-  --tier-wont-fit: #c0392b;
+  --tier-full-gpu: #5ca85c;
+  --tier-comfortable: #5ca85c;
+  --tier-tight-fit: #d0a040;
+  --tier-partial: #e07040;
+  --tier-wont-fit: #c44848;
 
-  /* Score colors (cupel-style) */
-  --s3: #4caf50;
-  --s2: #8bc34a;
-  --s1: #d4a030;
-  --s0: #c0392b;
+  /* Score colors (ember-style) */
+  --s3: #5ca85c;
+  --s2: #88a848;
+  --s1: #c09838;
+  --s0: #c44848;
 }
 
-/* ── Dark Theme (default — warm stone) ─────────────────────────────── */
+/* ── Dark Theme (default — warm ember) ─────────────────────────────── */
 
 [data-theme="dark"] {
-  --bg: #1a1917;
-  --bg-card: #232220;
-  --bg-hover: #2c2a27;
+  --bg: #1c1b19;
+  --bg-card: #242220;
+  --bg-hover: #302e2a;
   --bg-input: #1e1d1b;
-  --bg-winner: rgba(212, 106, 58, 0.06);
-  --border: #333029;
+  --bg-winner: rgba(224, 112, 64, 0.06);
+  --border: #3c3935;
+  --border-subtle: #302d2a;
   --border-hover: #4a4538;
-  --text: #e4e0da;
+  --text: #e6e2dc;
   --text-2: #b0a99e;
   --text-3: #7a7268;
-  --text-muted: #8a847b;
-  --text-faint: #5a554e;
-  --accent: #d46a3a;
-  --accent-hover: #e07a4a;
-  --accent-subtle: rgba(212, 106, 58, 0.10);
-  --success: #4caf50;
-  --warning: #d4a030;
-  --danger: #c0392b;
-  --warn: #d4a030;
-  --good: #4caf50;
-  --bad: #c0392b;
+  --text-muted: #a49e96;
+  --text-faint: #6e6860;
+  --accent: #e07040;
+  --accent-hover: #f08050;
+  --accent-subtle: rgba(224, 112, 64, 0.12);
+  --success: #5ca85c;
+  --warning: #d0a040;
+  --danger: #c44848;
+  --warn: #d0a040;
+  --good: #5ca85c;
+  --bad: #c44848;
 
-  --badge-green-bg: rgba(76, 175, 80, 0.12);
-  --badge-green-text: #66bb6a;
-  --badge-yellow-bg: rgba(212, 160, 48, 0.12);
-  --badge-yellow-text: #d4a030;
-  --badge-red-bg: rgba(192, 57, 43, 0.12);
-  --badge-red-text: #e74c3c;
+  --badge-green-bg: rgba(92, 168, 92, 0.12);
+  --badge-green-text: #5ca85c;
+  --badge-yellow-bg: rgba(208, 160, 64, 0.12);
+  --badge-yellow-text: #d0a040;
+  --badge-red-bg: rgba(196, 72, 72, 0.12);
+  --badge-red-text: #c44848;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
@@ -84,34 +120,35 @@
 /* ── Light Theme (warm parchment) ──────────────────────────────────── */
 
 [data-theme="light"] {
-  --bg: #f5f2ed;
-  --bg-card: #faf8f5;
+  --bg: #f6f3ee;
+  --bg-card: #fcfaf7;
   --bg-hover: #edeae4;
   --bg-input: #f0ede7;
-  --bg-winner: rgba(212, 106, 58, 0.04);
+  --bg-winner: rgba(204, 92, 44, 0.04);
   --border: #d8d2c8;
+  --border-subtle: #e0dbd4;
   --border-hover: #c0b8aa;
   --text: #2a2520;
   --text-2: #5a5248;
   --text-3: #8a827a;
   --text-muted: #7a7268;
   --text-faint: #a09888;
-  --accent: #c05830;
-  --accent-hover: #a84a28;
-  --accent-subtle: rgba(192, 88, 48, 0.08);
+  --accent: #cc5c2c;
+  --accent-hover: #b04e24;
+  --accent-subtle: rgba(204, 92, 44, 0.08);
   --success: #2e7d32;
   --warning: #b8860b;
-  --danger: #c0392b;
+  --danger: #b03030;
   --warn: #b8860b;
   --good: #2e7d32;
-  --bad: #c0392b;
+  --bad: #b03030;
 
   --badge-green-bg: rgba(46, 125, 50, 0.10);
   --badge-green-text: #2e7d32;
   --badge-yellow-bg: rgba(184, 134, 11, 0.10);
   --badge-yellow-text: #8b6508;
-  --badge-red-bg: rgba(192, 57, 43, 0.10);
-  --badge-red-text: #a0302a;
+  --badge-red-bg: rgba(176, 48, 48, 0.10);
+  --badge-red-text: #b03030;
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -221,7 +258,7 @@ body {
 
 .pdot.on {
   background: var(--good);
-  box-shadow: 0 0 6px rgba(76, 175, 80, 0.5);
+  box-shadow: 0 0 6px rgba(92, 168, 92, 0.5);
 }
 
 /* ── Theme Toggle ───────────────────────────────────────────────────── */
@@ -353,7 +390,7 @@ th {
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 2px solid var(--accent);
 }
 
 td.num {
@@ -412,10 +449,10 @@ tr:hover td {
   transition: width 0.6s ease;
 }
 
-.lb-bar-fill.tier-0 { background: var(--accent); opacity: 0.6; }
-.lb-bar-fill.tier-1 { background: var(--accent); opacity: 0.45; }
-.lb-bar-fill.tier-2 { background: var(--accent); opacity: 0.3; }
-.lb-bar-fill.tier-3 { background: var(--accent); opacity: 0.18; }
+.lb-bar-fill.tier-0 { background: var(--accent); opacity: 0.85; }
+.lb-bar-fill.tier-1 { background: var(--accent); opacity: 0.55; }
+.lb-bar-fill.tier-2 { background: var(--accent); opacity: 0.4; }
+.lb-bar-fill.tier-3 { background: var(--accent); opacity: 0.25; }
 
 .lb-bar-ticks {
   position: absolute;
@@ -461,8 +498,8 @@ tr:hover td {
 }
 
 .rank-1 { color: var(--accent); }
-.rank-2 { color: var(--text-2); }
-.rank-3 { color: var(--warn); }
+.rank-2 { color: var(--text-muted); }
+.rank-3 { color: var(--warning); }
 
 /* ── Winner Row ─────────────────────────────────────────────────────── */
 
@@ -560,7 +597,7 @@ textarea:focus {
 button.btn {
   cursor: pointer;
   background: var(--accent);
-  color: #1a1917;
+  color: #1c1b19;
   border: none;
   font-family: var(--font-label);
   font-weight: 600;
@@ -1288,7 +1325,7 @@ tr.clickable-row.active-row {
   transition: background 0.2s ease, backdrop-filter 0.2s ease;
 }
 .judge-overlay.visible {
-  background: rgba(28, 27, 25, 0.85);
+  background: rgba(28, 27, 25, 0.8);
   backdrop-filter: blur(4px);
 }
 .judge-modal {
@@ -1631,9 +1668,9 @@ tr.lb-winner td {
 tr.lb-winner td.model-name { color: var(--accent); font-size: var(--text-base); }
 tr.lb-winner:hover td { background: color-mix(in srgb, var(--accent) 8%, var(--bg-hover)); }
 
-tr.lb-row-2 { opacity: 0.95; }
-tr.lb-row-3 { opacity: 0.88; }
-tr.lb-row-rest { opacity: 0.78; }
+tr.lb-row-2 { opacity: 0.92; }
+tr.lb-row-3 { opacity: 0.82; }
+tr.lb-row-rest { opacity: 0.72; }
 
 .lb-bar-cell { position: relative; padding: 0; }
 
@@ -1665,10 +1702,10 @@ tr.lb-row-rest { opacity: 0.78; }
 .lb-bar-fill.bar-mid { background: var(--s1); }
 .lb-bar-fill.bar-low { background: var(--danger); }
 
-tr.lb-winner .lb-bar-fill { opacity: 0.9; }
-tr.lb-row-2 .lb-bar-fill { opacity: 0.65; }
-tr.lb-row-3 .lb-bar-fill { opacity: 0.5; }
-tr.lb-row-rest .lb-bar-fill { opacity: 0.35; }
+tr.lb-winner .lb-bar-fill { opacity: 0.85; }
+tr.lb-row-2 .lb-bar-fill { opacity: 0.55; }
+tr.lb-row-3 .lb-bar-fill { opacity: 0.4; }
+tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
 
 /* ── Section Headers ─────────────────────────────────────────────── */
 
@@ -1959,20 +1996,20 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.35; }
   border-radius: var(--radius); margin-bottom: var(--space-2);
 }
 
-/* ── Score Badge Variables ────────────────────────────────────────── */
+/* ── Score Badge Variables (ember) ────────────────────────────────── */
 
 [data-theme="dark"] {
-  --score-3-bg: #1e2e1a; --score-3-fg: #4caf50;
-  --score-2-bg: #252e1a; --score-2-fg: #8bc34a;
-  --score-1-bg: #2e2a1a; --score-1-fg: #d4a030;
-  --score-0-bg: #2e1a1a; --score-0-fg: #c0392b;
+  --score-3-bg: #222e1e; --score-3-fg: #5ca85c;
+  --score-2-bg: #282e1e; --score-2-fg: #88a848;
+  --score-1-bg: #2e2a1e; --score-1-fg: #c09838;
+  --score-0-bg: #2e2020; --score-0-fg: #c44848;
 }
 
 [data-theme="light"] {
   --score-3-bg: #e6f0e6; --score-3-fg: #2e7d32;
   --score-2-bg: #ecf0de; --score-2-fg: #558b2f;
   --score-1-bg: #f0ebde; --score-1-fg: #9e7e1e;
-  --score-0-bg: #f0dede; --score-0-fg: #a61c1c;
+  --score-0-bg: #f0dede; --score-0-fg: #b03030;
 }
 
 /* ── Footer ──────────────────────────────────────────────────────── */
