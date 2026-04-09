@@ -11,11 +11,6 @@
         localStorage.getItem("loca-llama-theme") ||
         (matchMedia("(prefers-color-scheme:light)").matches ? "light" : "dark");
     } catch(e) {}
-    window.onerror = function(msg, src, line) {
-      document.body.insertAdjacentHTML('afterbegin',
-        '<pre style="color:red;background:#1a1a1a;padding:16px;font-size:12px;position:fixed;top:0;left:0;right:0;z-index:9999">'
-        + 'JS ERROR: ' + msg + '\nFile: ' + src + ':' + line + '</pre>');
-    };
   </script>
 </head>
 <body>
