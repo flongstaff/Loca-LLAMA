@@ -189,7 +189,9 @@ def _collect_result_files() -> list[Path]:
         if subdir.is_dir() and not subdir.name.startswith("_"):
             files.extend(subdir.glob("*.json"))
     # Also check root of results/ for any flat files during migration
-    files.extend(RESULTS_DIR.glob("*.json"))
+    # Skip metadata/meta files that aren't benchmark results
+    _skip = {"metadata.json", ".meta.json"}
+    files.extend(f for f in RESULTS_DIR.glob("*.json") if f.name not in _skip)
     return files
 
 
@@ -216,6 +218,10 @@ def load_results(
         if type_filter and data.get("type") != type_filter:
             continue
         if model_filter and model_filter.lower() not in data.get("model", "").lower():
+            continue
+
+        # Skip files missing required fields (e.g. metadata files)
+        if not all(k in data for k in ("type", "model", "runtime")):
             continue
 
         records.append(BenchmarkRecord(**{

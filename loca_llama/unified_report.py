@@ -54,7 +54,7 @@ class ModelScorecard:
 def load_scorecards(
     models: list[str] | None = None,
     types: list[str] | None = None,
-    limit: int = 200,
+    limit: int = 1000,
 ) -> list[ModelScorecard]:
     """Load benchmark records and aggregate into per-model scorecards."""
     records = load_results(limit=limit)

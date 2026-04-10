@@ -29,33 +29,6 @@ router = APIRouter(prefix="/results", tags=["results"])
 
 
 def _validate_filename(filename: str) -> None:
-    """Raise 400 if filename contains path traversal characters."""
-    if ".." in filename or "/" in filename:
-        raise HTTPException(status_code=400, detail="Invalid filename")
-
-
-def _find_result_file(filename: str) -> Path | None:
-    """Find a result JSON by filename across type subdirectories.
-
-    Call _validate_filename first to reject path traversal attempts.
-    """
-    if not filename.endswith(".json"):
-        return None
-    # Search in type subdirs
-    if RESULTS_DIR.exists():
-        for subdir in RESULTS_DIR.iterdir():
-            if subdir.is_dir() and not subdir.name.startswith("_"):
-                candidate = subdir / filename
-                if candidate.exists():
-                    return candidate
-        # Fallback: flat file in results root
-        candidate = RESULTS_DIR / filename
-        if candidate.exists():
-            return candidate
-    return None
-
-
-def _validate_filename(filename: str) -> None:
     """Reject path traversal attempts in result filenames."""
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Invalid filename")
@@ -251,7 +224,70 @@ async def get_scorecards(
 
         scorecards.append(sc)
 
+    # If no real results, serve bundled example data
+    if not scorecards:
+        example_path = Path(__file__).parent.parent.parent / "data" / "example_scorecards.json"
+        if example_path.exists():
+            try:
+                example_cards = json.loads(example_path.read_text())
+                return {"scorecards": example_cards, "is_example": True}
+            except Exception:
+                pass
+
+    # Merge metadata (tags, muted) into scorecards
+    meta = _load_metadata()
+    for sc in scorecards:
+        model_meta = meta.get(sc["model"], {})
+        sc["tags"] = model_meta.get("tags", [])
+        sc["muted"] = model_meta.get("muted", False)
+
     return {"scorecards": scorecards}
+
+
+# ── Result Metadata (tags, mute) ──────────────────────────────────────
+
+_METADATA_PATH = RESULTS_DIR / "metadata.json"
+
+
+def _load_metadata() -> dict[str, Any]:
+    if _METADATA_PATH.exists():
+        try:
+            return json.loads(_METADATA_PATH.read_text())
+        except Exception:
+            pass
+    return {}
+
+
+def _save_metadata(meta: dict[str, Any]) -> None:
+    _METADATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _METADATA_PATH.write_text(json.dumps(meta, indent=2))
+
+
+@router.post("/{model}/tag")
+async def tag_result(model: str, body: dict[str, Any]) -> dict[str, Any]:
+    """Add or remove a tag from a model's results."""
+    tag = body.get("tag", "").strip()
+    if not tag:
+        raise HTTPException(status_code=400, detail="Tag is required")
+    meta = _load_metadata()
+    model_meta = meta.setdefault(model, {})
+    tags: list[str] = model_meta.setdefault("tags", [])
+    if tag in tags:
+        tags.remove(tag)
+    else:
+        tags.append(tag)
+    _save_metadata(meta)
+    return {"model": model, "tags": tags}
+
+
+@router.post("/{model}/mute")
+async def mute_result(model: str) -> dict[str, Any]:
+    """Toggle muted state for a model."""
+    meta = _load_metadata()
+    model_meta = meta.setdefault(model, {})
+    model_meta["muted"] = not model_meta.get("muted", False)
+    _save_metadata(meta)
+    return {"model": model, "muted": model_meta["muted"]}
 
 
 @router.get("/models")
