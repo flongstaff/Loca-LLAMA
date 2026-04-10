@@ -8,6 +8,9 @@ let benchPollTimer = null;
 let streamSource = null;
 let sweepJobId = null;
 let sweepPollTimer = null;
+let sweepEventSource = null;
+let sweepModels = [];
+let sweepNumRuns = 3;
 let lastBenchResult = null;
 let lastSweepResult = null;
 let lastSweepAggregates = null;
@@ -493,15 +496,19 @@ async function startSweep() {
 
   if (!runtimeName || modelIds.length < 2) return;
 
+  // Store for progress grid rendering
+  sweepModels = modelIds;
+  sweepNumRuns = numRuns;
+
   const sweepBtn = document.getElementById("bench-sweep-start-btn");
   const statusDiv = document.getElementById("bench-status");
   const sweepResults = document.getElementById("bench-sweep-results");
 
   sweepBtn.disabled = true;
-  sweepBtn.textContent = "Sweeping…";
+  sweepBtn.textContent = "Sweeping\u2026";
   sweepResults.innerHTML = "";
   document.getElementById("bench-results").innerHTML = "";
-  statusDiv.innerHTML = '<p class="loading">Starting sweep…</p>';
+  statusDiv.innerHTML = '<p class="loading">Starting sweep\u2026</p>';
 
   const body = {
     runtime_name: runtimeName,
@@ -516,11 +523,132 @@ async function startSweep() {
   try {
     const data = await api.post("/benchmark/sweep", body);
     sweepJobId = data.job_id;
-    pollSweepStatus();
+    buildSweepProgressGrid(modelIds, numRuns);
+    connectSweepSSE(data.job_id);
   } catch (err) {
     statusDiv.innerHTML = `<p class="error-message">${escapeHtml(err.message)}</p>`;
     sweepBtn.disabled = false;
     sweepBtn.textContent = "Start Sweep";
+  }
+}
+
+function buildSweepProgressGrid(modelIds, numRuns) {
+  const sweepResults = document.getElementById("bench-sweep-results");
+  const runHeaders = Array.from({ length: numRuns }, (_, i) => `<th>Run ${i + 1}</th>`).join("");
+  const rows = modelIds.map((m, idx) => {
+    const cells = Array.from({ length: numRuns }, (_, r) =>
+      `<td class="cell-pending" data-model="${idx}" data-run="${r + 1}">\u2014</td>`
+    ).join("");
+    return `<tr data-model-row="${idx}">
+      <td class="model-name">${escapeHtml(m.split("/").pop())}</td>
+      ${cells}
+      <td class="cell-aggregate" data-model="${idx}">\u2014</td>
+    </tr>`;
+  }).join("");
+
+  sweepResults.innerHTML = `
+    <div class="sweep-progress-grid">
+      <h3>Sweep Progress</h3>
+      <table>
+        <thead><tr><th>Model</th>${runHeaders}<th>Avg tok/s</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function connectSweepSSE(jobId) {
+  closeSweepSSE();
+
+  const source = new EventSource(`/benchmark/sweep/${jobId}/stream`);
+  sweepEventSource = source;
+
+  source.addEventListener("progress", (e) => {
+    const d = JSON.parse(e.data);
+    const statusDiv = document.getElementById("bench-status");
+    const pct = Math.round((d.model_index / d.total_models) * 100);
+    statusDiv.innerHTML = `
+      <div class="bench-progress">
+        <span>Model ${d.model_index} of ${d.total_models} \u2014 ${escapeHtml(d.model.split("/").pop())} \u2014 run ${d.run}/${d.total_runs}</span>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>`;
+
+    // Mark current run cell as active
+    if (d.run > 0) {
+      const cell = document.querySelector(`[data-model="${d.model_index - 1}"][data-run="${d.run}"]`);
+      if (cell && cell.classList.contains("cell-pending")) {
+        cell.classList.remove("cell-pending");
+        cell.classList.add("cell-active");
+        cell.innerHTML = '<span class="sweep-spinner"></span>';
+      }
+    }
+  });
+
+  source.addEventListener("run_complete", (e) => {
+    const d = JSON.parse(e.data);
+    const cell = document.querySelector(`[data-model="${d.model_index - 1}"][data-run="${d.run}"]`);
+    if (cell) {
+      cell.classList.remove("cell-pending", "cell-active");
+      cell.classList.add(d.success ? "cell-done" : "cell-fail");
+      cell.textContent = d.success ? `${d.tokens_per_second}` : "fail";
+    }
+  });
+
+  source.addEventListener("model_complete", (e) => {
+    const d = JSON.parse(e.data);
+    const aggCell = document.querySelector(`.cell-aggregate[data-model="${d.model_index - 1}"]`);
+    if (aggCell && d.aggregate) {
+      aggCell.classList.add("cell-done");
+      aggCell.textContent = `${d.aggregate.avg_tok_per_sec} tok/s`;
+    }
+    const row = document.querySelector(`[data-model-row="${d.model_index - 1}"]`);
+    if (row) row.classList.add("model-complete");
+  });
+
+  source.addEventListener("complete", () => {
+    closeSweepSSE();
+    document.getElementById("bench-status").innerHTML = '<p class="text-accent">Sweep complete.</p>';
+    finishSweepBtn();
+    fetchFinalSweepResults(jobId);
+  });
+
+  source.addEventListener("error", (e) => {
+    if (e.data) {
+      const d = JSON.parse(e.data);
+      document.getElementById("bench-status").innerHTML =
+        `<p class="error-message">Sweep failed: ${escapeHtml(d.message || "Unknown error")}</p>`;
+      closeSweepSSE();
+      finishSweepBtn();
+    }
+  });
+
+  source.onerror = () => {
+    // Connection error — fallback to polling
+    if (source.readyState === EventSource.CLOSED) return;
+    closeSweepSSE();
+    pollSweepStatus();
+  };
+}
+
+function closeSweepSSE() {
+  if (sweepEventSource) {
+    sweepEventSource.close();
+    sweepEventSource = null;
+  }
+}
+
+function finishSweepBtn() {
+  const btn = document.getElementById("bench-sweep-start-btn");
+  btn.disabled = false;
+  btn.textContent = "Start Sweep";
+  updateSweepStartBtn();
+}
+
+async function fetchFinalSweepResults(jobId) {
+  try {
+    const data = await api.get(`/benchmark/sweep/${jobId}`);
+    renderSweepComparison(data);
+  } catch {
+    // Grid already shows results — comparison table is bonus
   }
 }
 
@@ -531,59 +659,42 @@ function pollSweepStatus() {
   const poll = async () => {
     try {
       const data = await api.get(`/benchmark/sweep/${sweepJobId}`);
-      renderSweepStatus(data);
 
       if (data.status === "running") {
+        const p = data.progress;
+        const comboPct = p ? Math.round((p.current_combo / p.total_combos) * 100) : 0;
+        document.getElementById("bench-status").innerHTML = `
+          <div class="bench-progress">
+            <span>Model ${p?.current_combo || 0} of ${p?.total_combos || "?"} \u2014 run ${p?.current_run_in_combo || 0}/${p?.total_runs_per_combo || "?"}</span>
+            <div class="progress-bar"><div class="progress-fill" style="width:${comboPct}%"></div></div>
+          </div>`;
         sweepPollTimer = setTimeout(poll, 1000);
+      } else if (data.status === "error") {
+        document.getElementById("bench-status").innerHTML =
+          `<p class="error-message">Sweep failed: ${escapeHtml(data.error || "Unknown error")}</p>`;
+        finishSweepBtn();
       } else {
-        const btn = document.getElementById("bench-sweep-start-btn");
-        btn.disabled = false;
-        btn.textContent = "Start Sweep";
-        updateSweepStartBtn();
+        document.getElementById("bench-status").innerHTML = '<p class="text-accent">Sweep complete.</p>';
+        renderSweepComparison(data);
+        finishSweepBtn();
       }
     } catch (err) {
       document.getElementById("bench-status").innerHTML =
         `<p class="error-message">${escapeHtml(err.message)}</p>`;
-      const btn = document.getElementById("bench-sweep-start-btn");
-      btn.disabled = false;
-      btn.textContent = "Start Sweep";
-      updateSweepStartBtn();
+      finishSweepBtn();
     }
   };
 
   poll();
 }
 
-function renderSweepStatus(data) {
-  const statusDiv = document.getElementById("bench-status");
+function renderSweepComparison(data) {
   const sweepResults = document.getElementById("bench-sweep-results");
 
-  if (data.status === "running") {
-    const p = data.progress;
-    const comboPct = p ? Math.round((p.current_combo / p.total_combos) * 100) : 0;
-    statusDiv.innerHTML = `
-      <div class="bench-progress">
-        <span>Model ${p?.current_combo || 0} of ${p?.total_combos || "?"} — run ${p?.current_run_in_combo || 0}/${p?.total_runs_per_combo || "?"}</span>
-        <div class="progress-bar"><div class="progress-fill" style="width:${comboPct}%"></div></div>
-      </div>`;
-    return;
-  }
-
-  if (data.status === "error") {
-    statusDiv.innerHTML = `<p class="error-message">Sweep failed: ${escapeHtml(data.error || "Unknown error")}</p>`;
-    sweepResults.innerHTML = "";
-    return;
-  }
-
-  // Complete — render comparison table
-  statusDiv.innerHTML = '<p class="text-accent">Sweep complete.</p>';
-
   if (!data.combo_results || data.combo_results.length === 0) {
-    sweepResults.innerHTML = '<p class="placeholder">No results.</p>';
     return;
   }
 
-  // Find best values for highlighting
   const aggregates = data.combo_results
     .filter((cr) => cr.aggregate && cr.aggregate.runs > 0)
     .map((cr) => ({ model_id: cr.model_id, ...cr.aggregate }));
@@ -637,7 +748,6 @@ function renderSweepStatus(data) {
   lastSweepResult = data;
   lastSweepAggregates = aggregates;
 
-  // Draw sweep bar chart comparing tok/s across models
   if (aggregates.length > 0) {
     const chartData = aggregates.map((a) => ({
       label: a.model_id.split("/").pop(),
@@ -649,7 +759,6 @@ function renderSweepStatus(data) {
     }
   }
 
-  // Wire export button
   document.getElementById("sweep-export-btn").addEventListener("click", () => exportJson(lastSweepResult, "sweep"));
 }
 

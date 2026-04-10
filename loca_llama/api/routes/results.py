@@ -206,6 +206,14 @@ async def get_scorecards(
                 "by_difficulty": card.sql_data.get("by_difficulty", {}),
             }
 
+        if card.realworld_data:
+            sc["realworld"] = {
+                "pass_rate": card.realworld_data.get("pass_rate", 0),
+                "avg_score": card.realworld_data.get("avg_score", 0),
+                "total_tasks": card.realworld_data.get("total_tasks", 0),
+                "score_dist": card.realworld_data.get("score_dist", {}),
+            }
+
         if card.throughput_data:
             sc["throughput"] = card.throughput_data
 

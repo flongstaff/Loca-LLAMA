@@ -3,11 +3,12 @@
  * heatmaps, speed charts, and settings panels.
  */
 import { api } from "./api.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, renderScoreBar } from "./utils.js";
 import { drawBarChart, drawRadarChart, drawScatterPlot, drawLineChart, drawGroupedBarChart, observeResize, getChartPalette } from "./chart.js";
 import { getRuntimeIcon } from "./icons.js";
 
 let scorecards = [];
+let isExampleData = false;
 let loaded = false;
 let tooltipEl = null;
 
@@ -113,6 +114,7 @@ export async function loadResults() {
   try {
     const data = await api.get("/results/scorecards");
     scorecards = data.scorecards || [];
+    isExampleData = !!data.is_example;
     loaded = true;
     renderAll();
     renderRuntimePills();
@@ -342,12 +344,16 @@ function renderLeaderboard() {
   const maxSpeed = Math.max(...scorecards.filter(s => s.speed).map(s => s.speed.tokens_per_second), 1);
   const maxTp = Math.max(...scorecards.filter(s => s.throughput).map(s => s.throughput.throughput_tps || s.throughput.tokens_per_second || 1), 1);
 
+  // Delta baseline: 3rd-place overall score (or median if <3 models)
+  const allScores = scorecards.map(s => s.overall_score).sort((a, b) => b - a);
+  const deltaBaseline = allScores.length >= 3 ? allScores[2] : allScores[Math.floor(allScores.length / 2)] || 0;
+
   let rows = "";
   const catOrder = ["Cloud API", "Local (Large)", "Local (Medium)", "Local (Small)", "Local"];
   for (const cat of catOrder) {
     const cards = groups[cat];
     if (!cards) continue;
-    rows += `<tr class="category-header"><td colspan="10">${escapeHtml(cat)}<span class="cat-count">${cards.length} model${cards.length !== 1 ? "s" : ""}</span></td></tr>\n`;
+    rows += `<tr class="category-header"><td colspan="12">${escapeHtml(cat)}<span class="cat-count">${cards.length} model${cards.length !== 1 ? "s" : ""}</span></td></tr>\n`;
     const maxScore = Math.max(...cards.map(c => c.overall_score), 1);
     let rank = 0;
     for (const sc of cards) {
@@ -366,16 +372,27 @@ function renderLeaderboard() {
       const tpVal = sc.throughput ? (sc.throughput.throughput_tps || sc.throughput.tokens_per_second || 0) : 0;
       const tpPill = sc.throughput ? metric(`${tpVal.toFixed(0)} tok/s`, scoreClass(tpVal / maxTp)) : metric("—", "na");
 
+      // Delta from 3rd-place baseline
+      const delta = sc.overall_score - deltaBaseline;
+      const deltaAbs = Math.abs(delta).toFixed(0);
+      const deltaCls = delta > 0.5 ? "delta-pos" : delta < -0.5 ? "delta-neg" : "delta-zero";
+      const deltaLabel = delta > 0.5 ? ("+" + deltaAbs) : delta < -0.5 ? ("\u2212" + deltaAbs) : "\u2014";
+
       // Rank & row styling
       const rankCls = rank === 1 ? "lb-rank-1" : rank === 2 ? "lb-rank-2" : rank === 3 ? "lb-rank-3" : "lb-rank-n";
       const rowCls = rank === 1 ? "lb-winner" : rank === 2 ? "lb-row-2" : rank === 3 ? "lb-row-3" : "lb-row-rest";
       const barPct = (sc.overall_score / maxScore * 100).toFixed(1);
       const barColor = sc.overall_score >= 70 ? "bar-high" : sc.overall_score >= 40 ? "bar-mid" : "bar-low";
+      const barHtml = renderScoreBar(sc.realworld || null, barPct, barColor);
 
-      rows += `<tr class="${rowCls}" style="--row-i:${rank - 1}" data-model="${escapeHtml(sc.model)}" data-runtime="${escapeHtml(sc.runtime || "")}" data-category="${escapeHtml(cat)}">
-        <td class="model-name"><span class="lb-rank ${rankCls}">#${rank}</span> ${icon}${escapeHtml(sc.model)}${(() => { const sz = extractModelSize(sc.model); return sz ? ` <span class="badge badge-sm">${escapeHtml(sz)}</span>` : ""; })()}</td>
+      const mutedCls = sc.muted ? " lb-muted" : "";
+      const tagBadges = (sc.tags || []).map(t => `<span class="badge badge-tag">${escapeHtml(t)}</span>`).join("");
+
+      rows += `<tr class="${rowCls}${mutedCls}" style="--row-i:${rank - 1}" data-model="${escapeHtml(sc.model)}" data-runtime="${escapeHtml(sc.runtime || "")}" data-category="${escapeHtml(cat)}" data-muted="${sc.muted ? "1" : "0"}">
+        <td class="model-name"><span class="lb-rank ${rankCls}">#${rank}</span> ${icon}${escapeHtml(sc.model)}${(() => { const sz = extractModelSize(sc.model); return sz ? ` <span class="badge badge-sm">${escapeHtml(sz)}</span>` : ""; })()}${sc.is_example ? ' <span class="badge badge-example">Example</span>' : ""}${tagBadges}</td>
         <td><span class="lb-overall">${sc.overall_score.toFixed(0)}</span></td>
-        <td class="lb-bar-cell"><div class="lb-bar-track"><div class="lb-bar-fill ${barColor}" style="width:${barPct}%"></div></div></td>
+        <td class="lb-bar-cell">${barHtml}</td>
+        <td class="${deltaCls}"><span class="lb-delta">${escapeHtml(deltaLabel)}</span></td>
         <td>${spd}</td>
         <td>${qual}</td>
         <td>${evalPill}</td>
@@ -383,6 +400,7 @@ function renderLeaderboard() {
         <td>${rwPill}</td>
         <td>${tpPill}</td>
         <td class="text-muted">${escapeHtml(sc.runtime || "")}</td>
+        <td class="lb-actions"><button class="btn-mute" data-model="${escapeHtml(sc.model)}" title="${sc.muted ? "Unmute" : "Mute"}" aria-label="${sc.muted ? "Unmute" : "Mute"} ${escapeHtml(sc.model)}">${sc.muted ? "\u25C9" : "\u25CE"}</button></td>
       </tr>\n`;
     }
   }
@@ -391,8 +409,8 @@ function renderLeaderboard() {
     <h3>Model Leaderboard</h3>
     <table id="results-leaderboard-table">
       <thead><tr>
-        <th>Model</th><th class="sortable" data-col="1">Composite</th><th></th><th class="sortable" data-col="3">Speed</th>
-        <th class="sortable" data-col="4">Quality</th><th class="sortable" data-col="5">Standard Evals</th><th class="sortable" data-col="6">SQL</th><th class="sortable" data-col="7">Real-World</th><th class="sortable" data-col="8">Throughput</th><th>Runtime</th>
+        <th>Model</th><th class="sortable" data-col="1">Composite</th><th></th><th class="sortable" data-col="3">\u0394</th><th class="sortable" data-col="4">Speed</th>
+        <th class="sortable" data-col="5">Quality</th><th class="sortable" data-col="6">Standard Evals</th><th class="sortable" data-col="7">SQL</th><th class="sortable" data-col="8">Real-World</th><th class="sortable" data-col="9">Throughput</th><th>Runtime</th><th></th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
@@ -401,7 +419,7 @@ function renderLeaderboard() {
   requestAnimationFrame(() => {
     const table = document.getElementById("results-leaderboard-table");
     if (!table) return;
-    for (const colIdx of [1, 3, 4, 5, 6, 7, 8]) {
+    for (const colIdx of [1, 4, 5, 6, 7, 8, 9]) {
       let bestVal = -Infinity;
       let bestTd = null;
       table.querySelectorAll("tbody tr:not(.category-header)").forEach(tr => {
@@ -459,6 +477,174 @@ function renderLeaderboard() {
       });
     });
   }
+
+  // Mute button handler (delegated)
+  container.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".btn-mute");
+    if (!btn) return;
+    const model = btn.dataset.model;
+    if (!model) return;
+    try {
+      const result = await api.post(`/results/${encodeURIComponent(model)}/mute`, {});
+      const sc = scorecards.find(s => s.model === model);
+      if (sc) sc.muted = result.muted;
+      const row = btn.closest("tr");
+      if (row) {
+        row.classList.toggle("lb-muted", result.muted);
+        row.dataset.muted = result.muted ? "1" : "0";
+      }
+      btn.textContent = result.muted ? "\u25C9" : "\u25CE";
+      btn.title = result.muted ? "Unmute" : "Mute";
+      _updateMuteCount();
+    } catch { /* silent */ }
+  });
+
+  // Expandable row click handler (delegated — ignore mute button clicks)
+  container.addEventListener("click", (e) => {
+    if (e.target.closest(".btn-mute")) return;
+    const row = e.target.closest("tr[data-model]");
+    if (!row) return;
+    const model = row.dataset.model;
+    const existing = row.nextElementSibling;
+    if (existing && existing.classList.contains("lb-detail-row")) {
+      existing.remove();
+      row.classList.remove("lb-expanded");
+      return;
+    }
+    // Collapse any other open detail row
+    container.querySelectorAll(".lb-detail-row").forEach(r => {
+      r.previousElementSibling?.classList.remove("lb-expanded");
+      r.remove();
+    });
+    const sc = scorecards.find(s => s.model === model);
+    if (!sc) return;
+    row.classList.add("lb-expanded");
+    const detailRow = document.createElement("tr");
+    detailRow.className = "lb-detail-row";
+    const td = document.createElement("td");
+    td.colSpan = 12;
+    td.appendChild(_buildDetailPanel(sc));
+    detailRow.appendChild(td);
+    row.after(detailRow);
+  });
+
+  // Mute visibility toggle
+  _renderMuteToggle();
+  _applyMuteFilter();
+}
+
+function _buildDetailPanel(sc) {
+  const panel = document.createElement("div");
+  panel.className = "lb-detail-panel";
+
+  function addSection(title, items) {
+    if (!items || items.length === 0) return;
+    const section = document.createElement("div");
+    section.className = "lb-detail-section";
+    const h = document.createElement("div");
+    h.className = "lb-detail-title";
+    h.textContent = title;
+    section.appendChild(h);
+    const grid = document.createElement("div");
+    grid.className = "lb-detail-grid";
+    for (const [label, value, cls] of items) {
+      const item = document.createElement("div");
+      item.className = "lb-detail-item";
+      const lbl = document.createElement("span");
+      lbl.className = "lb-detail-label";
+      lbl.textContent = label;
+      const val = document.createElement("span");
+      val.className = "lb-detail-value" + (cls ? " " + cls : "");
+      val.textContent = value;
+      item.appendChild(lbl);
+      item.appendChild(val);
+      grid.appendChild(item);
+    }
+    section.appendChild(grid);
+    panel.appendChild(section);
+  }
+
+  // Speed details
+  if (sc.speed) {
+    const items = [
+      ["tok/s", sc.speed.tokens_per_second.toFixed(1), ""],
+      ["TTFT", sc.speed.ttft_ms > 0 ? sc.speed.ttft_ms.toFixed(0) + " ms" : "—", ""],
+    ];
+    const p = sc.speed.percentiles || {};
+    if (p.p95) items.push(["P95", p.p95.toFixed(1) + " tok/s", ""]);
+    if (p.p99) items.push(["P99", p.p99.toFixed(1) + " tok/s", ""]);
+    addSection("Speed", items);
+  }
+
+  // Eval breakdown
+  if (sc.eval && Object.keys(sc.eval).length > 0) {
+    const items = Object.entries(sc.eval).map(([k, v]) => [
+      k, (v.score * 100).toFixed(0) + "%" + (v.correct ? ` (${v.correct}/${v.total})` : ""),
+      scoreClass(v.score),
+    ]);
+    addSection("Evaluations", items);
+  }
+
+  // SQL by difficulty
+  if (sc.sql && sc.sql.by_difficulty && Object.keys(sc.sql.by_difficulty).length > 0) {
+    const items = Object.entries(sc.sql.by_difficulty).map(([diff, data]) => {
+      const rate = data.total ? data.pass / data.total : 0;
+      return [diff, `${data.pass}/${data.total}`, scoreClass(rate)];
+    });
+    items.unshift(["Total", `${sc.sql.total_pass}/${sc.sql.total_questions}`, scoreClass(sc.sql.pass_rate)]);
+    addSection("SQL", items);
+  }
+
+  // Quality / Realworld / Throughput summary
+  const extras = [];
+  if (sc.quality) extras.push(["Quality", (sc.quality.pass_rate * 100).toFixed(0) + "%", scoreClass(sc.quality.pass_rate)]);
+  if (sc.realworld) extras.push(["Real-World", (sc.realworld.pass_rate * 100).toFixed(0) + "%", scoreClass(sc.realworld.pass_rate)]);
+  if (sc.throughput) {
+    const tp = sc.throughput.throughput_tps || sc.throughput.tokens_per_second || 0;
+    extras.push(["Throughput", tp.toFixed(0) + " tok/s", ""]);
+  }
+  if (extras.length) addSection("Summary", extras);
+
+  return panel;
+}
+
+let _showMuted = false;
+
+function _renderMuteToggle() {
+  const pills = document.getElementById("results-runtime-pills");
+  if (!pills) return;
+  let existing = document.getElementById("mute-toggle-pill");
+  if (existing) existing.remove();
+  const mutedCount = scorecards.filter(s => s.muted).length;
+  if (mutedCount === 0) return;
+  const pill = document.createElement("button");
+  pill.id = "mute-toggle-pill";
+  pill.className = "pill" + (_showMuted ? " active" : "");
+  pill.textContent = `Show muted (${mutedCount})`;
+  pill.addEventListener("click", () => {
+    _showMuted = !_showMuted;
+    pill.classList.toggle("active", _showMuted);
+    _applyMuteFilter();
+  });
+  pills.appendChild(pill);
+}
+
+function _updateMuteCount() {
+  const pill = document.getElementById("mute-toggle-pill");
+  const mutedCount = scorecards.filter(s => s.muted).length;
+  if (mutedCount === 0 && pill) { pill.remove(); return; }
+  if (mutedCount > 0 && !pill) { _renderMuteToggle(); return; }
+  if (pill) pill.textContent = `Show muted (${mutedCount})`;
+}
+
+function _applyMuteFilter() {
+  document.querySelectorAll("#results-leaderboard-table tbody tr[data-muted]").forEach(tr => {
+    if (tr.dataset.muted === "1" && !_showMuted) {
+      tr.style.display = "none";
+    } else {
+      tr.style.display = "";
+    }
+  });
 }
 
 // ── Speed Charts ────────────────────────────────────────────────────
@@ -548,30 +734,88 @@ function renderSpeedQualityScatter() {
 function renderModelRadar() {
   const container = document.getElementById("results-radar-chart");
   if (!container) return;
-  // Pick top 5 models with the most benchmark dimensions
-  const multi = scorecards.filter(sc => {
+  // All models with >=3 benchmark dimensions are eligible
+  const eligible = scorecards.filter(sc => {
     let dims = 0;
     if (sc.speed && sc.speed.tokens_per_second > 0) dims++;
     if (sc.quality && sc.quality.pass_rate > 0) dims++;
     if (sc.eval && Object.keys(sc.eval).length > 0) dims++;
     if (sc.sql && sc.sql.pass_rate > 0) dims++;
     return dims >= 3;
-  }).slice(0, 5);
+  });
 
-  if (multi.length < 2) { container.innerHTML = ""; return; }
+  if (eligible.length < 2) { container.textContent = ""; return; }
 
-  container.innerHTML = `
-    <h3>Model Comparison</h3>
-    <div class="chart-box"><canvas id="results-radar-canvas"></canvas></div>`;
+  // Restore selection from sessionStorage or default to top 4
+  const stored = sessionStorage.getItem("radar-selected");
+  let selected = stored ? JSON.parse(stored) : eligible.slice(0, 4).map(s => s.model);
+  // Ensure selected models still exist
+  selected = selected.filter(m => eligible.some(s => s.model === m));
+  if (selected.length === 0) selected = eligible.slice(0, 4).map(s => s.model);
 
-  requestAnimationFrame(() => {
-    const canvas = document.getElementById("results-radar-canvas");
-    if (!canvas) return;
+  container.textContent = "";
 
-    const maxSpeed = Math.max(...scorecards.filter(s => s.speed).map(s => s.speed.tokens_per_second), 1);
-    const palette = getChartPalette(5);
+  const heading = document.createElement("h3");
+  heading.textContent = "Model Comparison";
+  container.appendChild(heading);
 
-    const datasets = multi.map((sc, i) => {
+  const desc = document.createElement("p");
+  desc.className = "text-muted text-sm mb-2";
+  desc.textContent = "Select up to 4 models to compare (click to toggle):";
+  container.appendChild(desc);
+
+  // Model selector pills
+  const palette = getChartPalette(8);
+  const pillRow = document.createElement("div");
+  pillRow.className = "filter-pills mb-3 radar-pills";
+
+  for (let i = 0; i < eligible.length; i++) {
+    const sc = eligible[i];
+    const pill = document.createElement("button");
+    pill.className = "pill radar-model-pill";
+    pill.textContent = sc.model.slice(0, 22);
+    pill.dataset.model = sc.model;
+    const isActive = selected.includes(sc.model);
+    if (isActive) {
+      const colorIdx = selected.indexOf(sc.model);
+      pill.classList.add("active");
+      pill.style.borderColor = palette[colorIdx % palette.length];
+      pill.style.color = palette[colorIdx % palette.length];
+    }
+    pill.addEventListener("click", () => {
+      const idx = selected.indexOf(sc.model);
+      if (idx >= 0) {
+        selected.splice(idx, 1);
+      } else if (selected.length < 4) {
+        selected.push(sc.model);
+      }
+      sessionStorage.setItem("radar-selected", JSON.stringify(selected));
+      // Re-style pills
+      pillRow.querySelectorAll(".radar-model-pill").forEach(p => {
+        const si = selected.indexOf(p.dataset.model);
+        p.classList.toggle("active", si >= 0);
+        p.style.borderColor = si >= 0 ? palette[si % palette.length] : "";
+        p.style.color = si >= 0 ? palette[si % palette.length] : "";
+      });
+      drawRadar();
+    });
+    pillRow.appendChild(pill);
+  }
+  container.appendChild(pillRow);
+
+  const chartBox = document.createElement("div");
+  chartBox.className = "chart-box";
+  const canvas = document.createElement("canvas");
+  canvas.id = "results-radar-canvas";
+  chartBox.appendChild(canvas);
+  container.appendChild(chartBox);
+
+  const maxSpeed = Math.max(...scorecards.filter(s => s.speed).map(s => s.speed.tokens_per_second), 1);
+
+  function drawRadar() {
+    const sel = eligible.filter(sc => selected.includes(sc.model));
+    if (sel.length < 1) return;
+    const datasets = sel.map((sc, i) => {
       const evalAvg = sc.eval ? Object.values(sc.eval).reduce((a, b) => a + b.score, 0) / Object.values(sc.eval).length : 0;
       return {
         label: sc.model.slice(0, 20),
@@ -581,15 +825,16 @@ function renderModelRadar() {
           evalAvg,
           sc.sql ? sc.sql.pass_rate : 0,
         ],
-        color: palette[i % palette.length],
+        color: palette[selected.indexOf(sc.model) % palette.length],
       };
     });
-
     const radarData = { labels: ["Speed", "Quality", "Eval", "SQL"], datasets };
-    const radarOpts = { title: "", height: 380, maxValue: 1 };
-    const draw = () => drawRadarChart(canvas, radarData, radarOpts);
-    draw();
-    observeResize(canvas, draw);
+    drawRadarChart(canvas, radarData, { title: "", height: 380, maxValue: 1 });
+  }
+
+  requestAnimationFrame(() => {
+    drawRadar();
+    observeResize(canvas, drawRadar);
   });
 }
 

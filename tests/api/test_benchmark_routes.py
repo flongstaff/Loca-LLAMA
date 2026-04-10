@@ -424,8 +424,9 @@ MOCK_SWEEP_RESULTS = [
 
 @pytest.mark.anyio
 @patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
-@patch("loca_llama.api.routes.sweep.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
-async def test_start_sweep_creates_job(mock_sweep, mock_detect, client):
+@patch("loca_llama.api.routes.sweep.run_benchmark_suite", return_value=MOCK_RESULTS)
+@patch("loca_llama.api.routes.sweep.aggregate_results", return_value=MOCK_AGGREGATE)
+async def test_start_sweep_creates_job(mock_agg, mock_suite, mock_detect, client):
     """POST /api/benchmark/sweep creates a sweep job and returns job_id."""
     resp = await client.post("/api/benchmark/sweep", json={
         "runtime_name": "lm-studio",
@@ -478,8 +479,9 @@ async def test_start_sweep_unknown_prompt_type(mock_detect, client):
 
 @pytest.mark.anyio
 @patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
-@patch("loca_llama.api.routes.sweep.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
-async def test_sweep_status_complete(mock_sweep, mock_detect, client):
+@patch("loca_llama.api.routes.sweep.run_benchmark_suite", return_value=MOCK_RESULTS)
+@patch("loca_llama.api.routes.sweep.aggregate_results", return_value=MOCK_AGGREGATE)
+async def test_sweep_status_complete(mock_agg, mock_suite, mock_detect, client):
     """GET /api/benchmark/sweep/{job_id} returns completed results."""
     # Start sweep
     resp = await client.post("/api/benchmark/sweep", json={
@@ -490,7 +492,7 @@ async def test_sweep_status_complete(mock_sweep, mock_detect, client):
     job_id = resp.json()["job_id"]
 
     # Wait for background task to complete
-    await asyncio.sleep(0.15)
+    await asyncio.sleep(0.3)
 
     # Poll status
     resp = await client.get(f"/api/benchmark/sweep/{job_id}")

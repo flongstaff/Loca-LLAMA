@@ -161,10 +161,18 @@ def results_to_record(
     pass_rate = total_pass / total_tasks
     avg_score_overall = sum(r.score for r in results) / total_tasks
 
+    score_dist = {
+        "s3": sum(1 for r in results if r.score >= 0.75),
+        "s2": sum(1 for r in results if 0.5 <= r.score < 0.75),
+        "s1": sum(1 for r in results if 0.25 <= r.score < 0.5),
+        "s0": sum(1 for r in results if r.score < 0.25),
+    }
+
     quality_scores: dict[str, Any] = {
         "pass_rate": pass_rate,
         "avg_score": avg_score_overall,
         "total_tasks": total_tasks,
+        "score_dist": score_dist,
         "by_category": category_summary,
     }
 

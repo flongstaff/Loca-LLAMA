@@ -796,11 +796,19 @@ export function drawScatterPlot(canvas, data, options = {}) {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Label
-    ctx.fillStyle = colors.textMuted;
-    ctx.font = CHART_FONT_SM;
+    // Rotated label (alternating above/below to reduce overlap)
+    ctx.save();
+    const above = i % 2 === 0;
+    const yOff = above ? -r - 10 : r + 14;
+    ctx.translate(x, y + yOff);
+    ctx.rotate(-0.3); // ~17 degrees
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.85;
+    ctx.font = "500 " + CHART_FONT_SM;
     ctx.textAlign = "center";
-    const labelText = d.label.length > 15 ? d.label.slice(0, 13) + "\u2026" : d.label;
-    ctx.fillText(labelText, x, y - r - 6);
+    const labelText = d.label.length > 18 ? d.label.slice(0, 16) + "\u2026" : d.label;
+    ctx.fillText(labelText, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.restore();
   });
 }
