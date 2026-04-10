@@ -11,6 +11,7 @@ let scorecards = [];
 let isExampleData = false;
 let loaded = false;
 let tooltipEl = null;
+let resultsView = localStorage.getItem("loca-llama-results-view") || "table";
 
 function ensureTooltip() {
   if (!tooltipEl) {
@@ -317,6 +318,79 @@ function extractModelSize(name) {
   return match ? match[0] : null;
 }
 
+// ── Dashboard charts (used by leaderboard dashboard view) ───────────
+
+function _renderDashCharts() {
+  // Scatter
+  const scatterCanvas = document.getElementById("dash-scatter-canvas");
+  if (scatterCanvas) {
+    const both = scorecards.filter(sc => {
+      if (!sc.speed || sc.speed.tokens_per_second <= 0) return false;
+      const evalBenches = sc.eval ? Object.values(sc.eval) : [];
+      const evalAvg = evalBenches.length ? evalBenches.reduce((a, b) => a + b.score, 0) / evalBenches.length : -1;
+      return (sc.quality && sc.quality.pass_rate > 0) || evalAvg > 0 || (sc.realworld && sc.realworld.pass_rate > 0);
+    });
+    if (both.length >= 2) {
+      const style = getComputedStyle(document.documentElement);
+      const tierColors = {
+        full_gpu: style.getPropertyValue("--tier-full-gpu").trim() || "#5ca85c",
+        comfortable: style.getPropertyValue("--tier-comfortable").trim() || "#5ca85c",
+        tight_fit: style.getPropertyValue("--tier-tight-fit").trim() || "#d0a040",
+        partial: style.getPropertyValue("--tier-partial").trim() || "#e07040",
+        wont_fit: style.getPropertyValue("--tier-wont-fit").trim() || "#c44848",
+      };
+      const scatterData = both.map(sc => {
+        const evalBenches = sc.eval ? Object.values(sc.eval) : [];
+        const evalAvg = evalBenches.length ? evalBenches.reduce((a, b) => a + b.score, 0) / evalBenches.length : -1;
+        const qualVal = sc.quality && sc.quality.pass_rate > 0
+          ? sc.quality.pass_rate
+          : evalAvg > 0 ? evalAvg : (sc.realworld ? sc.realworld.pass_rate : 0);
+        return { label: sc.model.slice(0, 20), x: sc.speed.tokens_per_second, y: qualVal, size: 7, color: tierColors[sc.tier] || tierColors.wont_fit };
+      });
+      const drawS = () => drawScatterPlot(scatterCanvas, scatterData, { xLabel: "Tokens/sec", yLabel: "Pass Rate", height: 300 });
+      drawS();
+      observeResize(scatterCanvas, drawS);
+    }
+  }
+
+  // Radar
+  const radarCanvas = document.getElementById("dash-radar-canvas");
+  if (radarCanvas) {
+    const eligible = scorecards.filter(sc => {
+      let dims = 0;
+      if (sc.speed && sc.speed.tokens_per_second > 0) dims++;
+      if (sc.quality && sc.quality.pass_rate > 0) dims++;
+      if (sc.eval && Object.keys(sc.eval).length > 0) dims++;
+      if (sc.sql && sc.sql.pass_rate > 0) dims++;
+      if (sc.realworld && sc.realworld.pass_rate > 0) dims++;
+      return dims >= 3;
+    });
+    if (eligible.length >= 2) {
+      const palette = getChartPalette(4);
+      const sel = eligible.slice(0, 4);
+      const maxSpeed = Math.max(...scorecards.filter(s => s.speed).map(s => s.speed.tokens_per_second), 1);
+      const datasets = sel.map((sc, i) => {
+        const evalAvg = sc.eval ? Object.values(sc.eval).reduce((a, b) => a + b.score, 0) / Object.values(sc.eval).length : 0;
+        return {
+          label: sc.model.slice(0, 20),
+          values: [
+            sc.speed ? sc.speed.tokens_per_second / maxSpeed : 0,
+            sc.quality ? sc.quality.pass_rate : 0,
+            evalAvg,
+            sc.sql ? sc.sql.pass_rate : 0,
+            sc.realworld ? sc.realworld.pass_rate : 0,
+          ],
+          color: palette[i % palette.length],
+        };
+      });
+      const radarData = { labels: ["Speed", "Quality", "Eval", "SQL", "Real-World"], datasets };
+      const drawR = () => drawRadarChart(radarCanvas, radarData, { title: "", height: 300, maxValue: 1 });
+      drawR();
+      observeResize(radarCanvas, drawR);
+    }
+  }
+}
+
 // ── Leaderboard ─────────────────────────────────────────────────────
 
 function renderLeaderboard() {
@@ -406,14 +480,25 @@ function renderLeaderboard() {
   }
 
   container.innerHTML = `
-    <h3>Model Leaderboard</h3>
-    <table id="results-leaderboard-table">
+    <div class="lb-toolbar">
+      <h3>Model Leaderboard</h3>
+      <div class="results-view-toggle" role="group" aria-label="Results view">
+        <button class="rvt-btn${resultsView === "table" ? " rvt-active" : ""}" data-view="table" aria-pressed="${resultsView === "table"}">Table</button>
+        <button class="rvt-btn${resultsView === "dashboard" ? " rvt-active" : ""}" data-view="dashboard" aria-pressed="${resultsView === "dashboard"}">Dashboard</button>
+      </div>
+    </div>
+    <table id="results-leaderboard-table" class="${resultsView === "dashboard" ? "rvt-hidden" : ""}">
       <thead><tr>
         <th>Model</th><th class="sortable" data-col="1">Composite</th><th></th><th class="sortable" data-col="3">\u0394</th><th class="sortable" data-col="4">Speed</th>
         <th class="sortable" data-col="5">Quality</th><th class="sortable" data-col="6">Standard Evals</th><th class="sortable" data-col="7">SQL</th><th class="sortable" data-col="8">Real-World</th><th class="sortable" data-col="9">Throughput</th><th>Runtime</th><th></th>
       </tr></thead>
       <tbody>${rows}</tbody>
-    </table>`;
+    </table>
+    <div id="results-dash-grid" class="results-dash-grid${resultsView === "table" ? " rvt-hidden" : ""}">
+      <div class="dash-chart-box"><canvas id="dash-scatter-canvas"></canvas></div>
+      <div class="dash-chart-box"><canvas id="dash-radar-canvas"></canvas></div>
+      <div class="dash-export-row"><button id="dash-export-btn" class="btn-secondary">Export PNG</button></div>
+    </div>`;
 
   // Highlight best values per column
   requestAnimationFrame(() => {
@@ -498,6 +583,39 @@ function renderLeaderboard() {
       _updateMuteCount();
     } catch { /* silent */ }
   });
+
+  // View toggle (Table / Dashboard)
+  container.querySelectorAll(".rvt-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      resultsView = btn.dataset.view;
+      localStorage.setItem("loca-llama-results-view", resultsView);
+      container.querySelectorAll(".rvt-btn").forEach(b => {
+        b.classList.toggle("rvt-active", b.dataset.view === resultsView);
+        b.setAttribute("aria-pressed", b.dataset.view === resultsView);
+      });
+      const lbTable = document.getElementById("results-leaderboard-table");
+      const dashGrid = document.getElementById("results-dash-grid");
+      if (lbTable) lbTable.classList.toggle("rvt-hidden", resultsView === "dashboard");
+      if (dashGrid) dashGrid.classList.toggle("rvt-hidden", resultsView === "table");
+      if (resultsView === "dashboard") _renderDashCharts();
+    });
+  });
+
+  // Wire export button
+  const exportBtn = document.getElementById("dash-export-btn");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", () => {
+      const c = document.getElementById("dash-scatter-canvas");
+      if (!c) return;
+      const link = document.createElement("a");
+      link.download = "loca-llama-dashboard.png";
+      link.href = c.toDataURL("image/png");
+      link.click();
+    });
+  }
+
+  // Render dashboard charts if already in dashboard view
+  if (resultsView === "dashboard") _renderDashCharts();
 
   // Expandable row click handler (delegated — ignore mute button clicks)
   container.addEventListener("click", (e) => {
@@ -738,6 +856,14 @@ function renderSpeedQualityScatter() {
   requestAnimationFrame(() => {
     const canvas = document.getElementById("results-scatter-canvas");
     if (canvas) {
+      const style = getComputedStyle(document.documentElement);
+      const tierColors = {
+        full_gpu: style.getPropertyValue("--tier-full-gpu").trim() || "#5ca85c",
+        comfortable: style.getPropertyValue("--tier-comfortable").trim() || "#5ca85c",
+        tight_fit: style.getPropertyValue("--tier-tight-fit").trim() || "#d0a040",
+        partial: style.getPropertyValue("--tier-partial").trim() || "#e07040",
+        wont_fit: style.getPropertyValue("--tier-wont-fit").trim() || "#c44848",
+      };
       const scatterData = both.map(sc => {
         const evalBenches = sc.eval ? Object.values(sc.eval) : [];
         const evalAvg = evalBenches.length ? evalBenches.reduce((a, b) => a + b.score, 0) / evalBenches.length : -1;
@@ -751,6 +877,7 @@ function renderSpeedQualityScatter() {
           x: sc.speed.tokens_per_second,
           y: qualVal,
           size: 8,
+          color: tierColors[sc.tier] || tierColors.wont_fit,
         };
       });
       const opts = { title: "", xLabel: "Tokens/sec", yLabel: "Quality Pass Rate", height: 350 };
