@@ -19,6 +19,13 @@ let throughputPollTimer = null;
 let compareJobId = null;
 let comparePollTimer = null;
 
+function setProviderRunning(running) {
+  document.querySelectorAll(".provider-pill .status-dot.online, .provider-pill .status-dot.running").forEach((dot) => {
+    dot.classList.toggle("running", running);
+    dot.classList.toggle("online", !running);
+  });
+}
+
 async function detectRuntimes() {
   const btn = document.getElementById("detect-runtimes-btn");
   const runtimeSelect = document.getElementById("bench-runtime-select");
@@ -186,6 +193,7 @@ async function startBenchmark() {
     const data = await api.post("/benchmark/start", body);
 
     benchJobId = data.job_id;
+    setProviderRunning(true);
     pollBenchmarkStatus();
   } catch (err) {
     statusDiv.innerHTML = `<p class="error-message">${escapeHtml(err.message)}</p>`;
@@ -207,10 +215,12 @@ function pollBenchmarkStatus() {
       if (data.status === "running") {
         benchPollTimer = setTimeout(poll, 1000);
       } else {
+        setProviderRunning(false);
         document.getElementById("bench-start-btn").disabled = false;
         document.getElementById("bench-start-btn").textContent = "Start Benchmark";
       }
     } catch (err) {
+      setProviderRunning(false);
       document.getElementById("bench-status").innerHTML =
         `<p class="error-message">${escapeHtml(err.message)}</p>`;
       document.getElementById("bench-start-btn").disabled = false;
@@ -523,6 +533,7 @@ async function startSweep() {
   try {
     const data = await api.post("/benchmark/sweep", body);
     sweepJobId = data.job_id;
+    setProviderRunning(true);
     buildSweepProgressGrid(modelIds, numRuns);
     connectSweepSSE(data.job_id);
   } catch (err) {
@@ -606,6 +617,7 @@ function connectSweepSSE(jobId) {
 
   source.addEventListener("complete", () => {
     closeSweepSSE();
+    setProviderRunning(false);
     document.getElementById("bench-status").innerHTML = '<p class="text-accent">Sweep complete.</p>';
     finishSweepBtn();
     fetchFinalSweepResults(jobId);
@@ -614,6 +626,7 @@ function connectSweepSSE(jobId) {
   source.addEventListener("error", (e) => {
     if (e.data) {
       const d = JSON.parse(e.data);
+      setProviderRunning(false);
       document.getElementById("bench-status").innerHTML =
         `<p class="error-message">Sweep failed: ${escapeHtml(d.message || "Unknown error")}</p>`;
       closeSweepSSE();
@@ -839,6 +852,7 @@ async function startThroughput() {
       total_requests: totalRequests,
     });
     throughputJobId = data.job_id;
+    setProviderRunning(true);
     pollThroughputStatus();
   } catch (err) {
     statusDiv.innerHTML = `<p class="error-message">${escapeHtml(err.message)}</p>`;
@@ -858,6 +872,7 @@ function pollThroughputStatus() {
       if (data.status === "running") {
         throughputPollTimer = setTimeout(poll, 1000);
       } else {
+        setProviderRunning(false);
         const btn = document.getElementById("bench-throughput-start-btn");
         btn.disabled = false;
         btn.textContent = "Start Throughput Test";

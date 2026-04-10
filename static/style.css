@@ -1220,6 +1220,7 @@ th.sort-desc::after {
 .sweep-progress-grid td {
   padding: 0.4rem 0.6rem;
   text-align: center;
+  transition: color 0.2s ease, background 0.2s ease;
   border-bottom: 1px solid var(--border-subtle);
   font-size: var(--text-sm);
 }
@@ -2734,6 +2735,20 @@ tr.lb-row-rest .lb-bar-fill { opacity: 0.25; }
 
 .provider-pill .status-dot.online { background: var(--success, #4caf50); box-shadow: 0 0 4px var(--success, #4caf50); }
 .provider-pill .status-dot.offline { background: var(--text-3); }
+.provider-pill .status-dot.running {
+  background: var(--accent);
+  box-shadow: 0 0 4px var(--accent);
+  animation: statusDotPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes statusDotPulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 5px var(--accent); }
+  50% { opacity: 0.35; box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .provider-pill .status-dot.running { animation: none; }
+}
 
 /* ── Empty State ─────────────────────────────────────────────────── */
 
