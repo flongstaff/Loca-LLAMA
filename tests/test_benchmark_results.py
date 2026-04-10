@@ -16,6 +16,7 @@ from loca_llama.benchmark_results import (
     BenchmarkRecord,
     categorize_model,
     detect_hardware_string,
+    estimate_cost_cents,
     load_results,
     save_result,
 )
@@ -312,3 +313,35 @@ class TestDetectHardwareString:
         ):
             result = detect_hardware_string()
         assert result == _platform.machine()
+
+
+# ── Cost Estimation ────────────────────────────────────────────────────────
+
+
+class TestEstimateCostCents:
+    """Tests for estimate_cost_cents()."""
+
+    def test_local_runtime_is_free(self) -> None:
+        assert estimate_cost_cents(1000, 500, "local", "llama-3.2") == 0.0
+
+    def test_lm_studio_is_free(self) -> None:
+        assert estimate_cost_cents(1000, 500, "lm-studio", "qwen2.5") == 0.0
+
+    def test_omlx_is_free(self) -> None:
+        assert estimate_cost_cents(1000, 500, "omlx", "gemma-2") == 0.0
+
+    def test_known_cloud_model_positive(self) -> None:
+        cost = estimate_cost_cents(10000, 5000, "openrouter", "gpt-4o")
+        assert cost > 0
+
+    def test_unknown_cloud_model_zero(self) -> None:
+        cost = estimate_cost_cents(1000, 500, "openrouter", "unknown-model-xyz")
+        assert cost == 0.0
+
+    def test_zero_tokens_zero_cost(self) -> None:
+        assert estimate_cost_cents(0, 0, "openrouter", "gpt-4o") == 0.0
+
+    def test_cost_increases_with_tokens(self) -> None:
+        cost_small = estimate_cost_cents(100, 50, "openrouter", "claude-sonnet")
+        cost_large = estimate_cost_cents(10000, 5000, "openrouter", "claude-sonnet")
+        assert cost_large > cost_small

@@ -42,6 +42,11 @@ class ModelScorecard:
     eval_data: dict[str, Any] = field(default_factory=dict)
     sql_data: dict[str, Any] = field(default_factory=dict)
     throughput_data: dict[str, Any] = field(default_factory=dict)
+    # oMLX-native benchmark data
+    omlx_perf_data: dict[str, Any] = field(default_factory=dict)
+    omlx_eval_data: dict[str, Any] = field(default_factory=dict)
+    # Real-world task benchmark data
+    realworld_data: dict[str, Any] = field(default_factory=dict)
     # Computed
     overall_score: float = 0.0
 
@@ -49,7 +54,7 @@ class ModelScorecard:
 def load_scorecards(
     models: list[str] | None = None,
     types: list[str] | None = None,
-    limit: int = 200,
+    limit: int = 1000,
 ) -> list[ModelScorecard]:
     """Load benchmark records and aggregate into per-model scorecards."""
     records = load_results(limit=limit)
@@ -109,6 +114,16 @@ def load_scorecards(
             card.throughput_data = rec.throughput_stats or rec.monitor_stats or {
                 "tokens_per_second": rec.tokens_per_second,
             }
+        elif rec_type == "omlx-perf":
+            card.omlx_perf_data = {
+                "tokens_per_second": rec.tokens_per_second,
+                "ttft_ms": rec.ttft_ms,
+                "extra": rec.extra,
+            }
+        elif rec_type == "omlx-eval":
+            card.omlx_eval_data = rec.quality_scores
+        elif rec_type == "realworld":
+            card.realworld_data = rec.quality_scores
 
     # Backfill hardware if all cards have empty hardware
     hw_fallback = detect_hardware_string()
@@ -133,7 +148,7 @@ def compute_overall_score(card: ModelScorecard, all_cards: list[ModelScorecard])
     Missing categories get weight redistributed proportionally.
     """
     weights = {
-        "speed": 20, "quality": 20, "eval": 25, "sql": 20, "throughput": 15,
+        "speed": 15, "quality": 15, "eval": 20, "sql": 15, "throughput": 10, "realworld": 25,
     }
     scores: dict[str, float] = {}
 
@@ -164,6 +179,10 @@ def compute_overall_score(card: ModelScorecard, all_cards: list[ModelScorecard])
     if card.sql_data and "pass_rate" in card.sql_data:
         scores["sql"] = card.sql_data["pass_rate"]
 
+    # Realworld: pass_rate is already 0-1
+    if card.realworld_data and "pass_rate" in card.realworld_data:
+        scores["realworld"] = card.realworld_data["pass_rate"]
+
     # Throughput: normalize to 0-1 relative to best
     if card.throughput_data:
         tps = card.throughput_data.get("throughput_tps", card.throughput_data.get("tokens_per_second", 0))
@@ -185,6 +204,50 @@ def compute_overall_score(card: ModelScorecard, all_cards: list[ModelScorecard])
 
     total = sum(scores[k] * weights[k] for k in scores)
     return (total / available_weight) * 100
+
+
+def compute_category_fingerprint(
+    card: ModelScorecard,
+    all_cards: list[ModelScorecard],
+) -> dict[str, float]:
+    """Compute normalized 0-1 scores per benchmark category for fingerprint charts."""
+    fp: dict[str, float] = {}
+
+    if card.speed_data and card.speed_data.get("tokens_per_second", 0) > 0:
+        max_speed = max(
+            (c.speed_data.get("tokens_per_second", 0) for c in all_cards if c.speed_data),
+            default=1,
+        )
+        fp["speed"] = min(card.speed_data["tokens_per_second"] / max(max_speed, 1), 1.0)
+    else:
+        fp["speed"] = 0.0
+
+    fp["quality"] = card.quality_data.get("pass_rate", 0.0) if card.quality_data else 0.0
+
+    if card.eval_data:
+        es = [v["score"] for v in card.eval_data.values() if isinstance(v, dict) and "score" in v]
+        fp["eval"] = sum(es) / len(es) if es else 0.0
+    else:
+        fp["eval"] = 0.0
+
+    fp["sql"] = card.sql_data.get("pass_rate", 0.0) if card.sql_data else 0.0
+    fp["realworld"] = card.realworld_data.get("pass_rate", 0.0) if card.realworld_data else 0.0
+
+    if card.throughput_data:
+        tps = card.throughput_data.get("throughput_tps", card.throughput_data.get("tokens_per_second", 0))
+        if tps > 0:
+            max_tps = max(
+                (c.throughput_data.get("throughput_tps", c.throughput_data.get("tokens_per_second", 0))
+                 for c in all_cards if c.throughput_data),
+                default=1,
+            )
+            fp["throughput"] = min(tps / max(max_tps, 1), 1.0)
+        else:
+            fp["throughput"] = 0.0
+    else:
+        fp["throughput"] = 0.0
+
+    return fp
 
 
 # ── HTML Generation ───────────────────────────────────────────────────────

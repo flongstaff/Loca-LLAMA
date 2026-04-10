@@ -1,7 +1,8 @@
 """Unified benchmark results storage.
 
-All benchmark results (speed, quality, monitor, eval, sql, throughput) are saved
-to ~/.loca-llama/results/ as individual JSON files per run.
+All benchmark results are saved to <project>/results/<type>/ as individual
+JSON files per run, organized by benchmark type (speed, quality, eval, sql,
+realworld, throughput, etc.).
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from .types import BenchmarkType
 logger = logging.getLogger(__name__)
 
 
-RESULTS_DIR = Path.home() / ".loca-llama" / "results"
+RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 
 # ── Model Categorization ─────────────────────────────────────────────────
 
@@ -47,6 +48,11 @@ def categorize_model(model: str, runtime: str) -> str:
             return "Local (Medium)"
         return "Local (Small)"
     return "Local"
+
+
+def detect_hardware_name() -> str:
+    """Alias for detect_hardware_string (used by route modules)."""
+    return detect_hardware_string()
 
 
 def detect_hardware_string() -> str:
@@ -143,7 +149,6 @@ class BenchmarkRecord:
 
 def _ensure_dir() -> Path:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    RESULTS_DIR.chmod(0o700)
     return RESULTS_DIR
 
 
@@ -162,24 +167,32 @@ def _atomic_write(path: Path, content: str) -> None:
 
 
 def save_result(record: BenchmarkRecord) -> Path:
-    """Save a benchmark record to ~/.loca-llama/results/.
+    """Save a benchmark record to results/<type>/.
 
     Uses atomic writes (temp + rename) to prevent corruption.
-    Falls back to a temp directory if the primary path is not writable.
+    Results are organized by benchmark type (speed/, quality/, eval/, etc.).
     """
     content = json.dumps(asdict(record), indent=2, default=str)
-    try:
-        out_dir = _ensure_dir()
-        path = out_dir / record.filename
-        _atomic_write(path, content)
-        return path
-    except (PermissionError, OSError) as e:
-        fallback = Path(tempfile.gettempdir()) / "loca-llama-results"
-        fallback.mkdir(parents=True, exist_ok=True)
-        path = fallback / record.filename
-        _atomic_write(path, content)
-        print(f"  Warning: saved to {path} (primary dir not writable: {e})")
-        return path
+    type_dir = RESULTS_DIR / record.type
+    type_dir.mkdir(parents=True, exist_ok=True)
+    path = type_dir / record.filename
+    _atomic_write(path, content)
+    return path
+
+
+def _collect_result_files() -> list[Path]:
+    """Collect all JSON result files from results/ subdirectories."""
+    files: list[Path] = []
+    if not RESULTS_DIR.exists():
+        return files
+    for subdir in RESULTS_DIR.iterdir():
+        if subdir.is_dir() and not subdir.name.startswith("_"):
+            files.extend(subdir.glob("*.json"))
+    # Also check root of results/ for any flat files during migration
+    # Skip metadata/meta files that aren't benchmark results
+    _skip = {"metadata.json", ".meta.json"}
+    files.extend(f for f in RESULTS_DIR.glob("*.json") if f.name not in _skip)
+    return files
 
 
 def load_results(
@@ -187,11 +200,11 @@ def load_results(
     model_filter: str | None = None,
     limit: int = 50,
 ) -> list[BenchmarkRecord]:
-    """Load saved results, newest first."""
-    if not RESULTS_DIR.exists():
+    """Load saved results, newest first, from results/<type>/ subdirectories."""
+    files = _collect_result_files()
+    if not files:
         return []
-
-    files = sorted(RESULTS_DIR.glob("*.json"), reverse=True)
+    files = sorted(set(files), key=lambda f: f.name, reverse=True)
     records: list[BenchmarkRecord] = []
 
     for f in files:
@@ -205,6 +218,10 @@ def load_results(
         if type_filter and data.get("type") != type_filter:
             continue
         if model_filter and model_filter.lower() not in data.get("model", "").lower():
+            continue
+
+        # Skip files missing required fields (e.g. metadata files)
+        if not all(k in data for k in ("type", "model", "runtime")):
             continue
 
         records.append(BenchmarkRecord(**{
@@ -284,3 +301,44 @@ def print_comparison_table(records: list[BenchmarkRecord]) -> None:
         ttft = f"{r.ttft_ms:.0f}ms" if r.ttft_ms else "—"
         quality = f"{r.quality_scores.get('pass_rate', 0):.0%}" if r.quality_scores else "—"
         print(f"{model_short:<45} {r.type:<10} {tps:>7} {ttft:>8} {quality:>8}")
+
+
+# ── Cost Estimation ────────────────────────────────────────────────────────
+
+_LOCAL_RUNTIMES = frozenset({"lm-studio", "omlx", "llama.cpp", "local", "litellm"})
+
+_PRICING: dict[str, tuple[float, float]] = {
+    # (input_per_1M_tokens, output_per_1M_tokens) in USD
+    "claude-opus": (15.0, 75.0),
+    "claude-sonnet": (3.0, 15.0),
+    "claude-haiku": (0.25, 1.25),
+    "gpt-4o-mini": (0.15, 0.6),
+    "gpt-4o": (2.5, 10.0),
+    "gpt-4-turbo": (10.0, 30.0),
+    "gpt-4": (30.0, 60.0),
+    "gpt-3.5": (0.5, 1.5),
+    "deepseek": (0.14, 0.28),
+    "gemini-pro": (1.25, 5.0),
+    "gemini-flash": (0.075, 0.3),
+}
+
+
+def estimate_cost_cents(
+    prompt_tokens: int,
+    completion_tokens: int,
+    runtime: str,
+    model: str,
+) -> float:
+    """Estimate cost in cents for a benchmark run.
+
+    Returns 0.0 for local runtimes. For cloud runtimes, uses known model
+    pricing or returns 0.0 for unknown models.
+    """
+    if runtime.lower() in _LOCAL_RUNTIMES:
+        return 0.0
+    model_lower = model.lower()
+    for key, (inp_price, out_price) in _PRICING.items():
+        if key in model_lower:
+            cost_usd = (prompt_tokens * inp_price + completion_tokens * out_price) / 1_000_000
+            return cost_usd * 100  # Convert to cents
+    return 0.0

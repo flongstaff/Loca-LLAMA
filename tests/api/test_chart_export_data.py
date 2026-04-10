@@ -163,24 +163,14 @@ async def test_benchmark_response_exportable(mock_agg, mock_run, mock_det, clien
 # ── Sweep bar chart data shape ─────────────────────────────────────────────
 
 
-MOCK_SWEEP_RESULTS = [
-    {
-        "model_id": "llama-3-8b-q4_k_m",
-        "results": MOCK_RESULTS[:2],
-        "aggregate": MOCK_AGGREGATE,
-    },
-    {
-        "model_id": "mistral-7b-q5_k_m",
-        "results": MOCK_RESULTS[:1],
-        "aggregate": {**MOCK_AGGREGATE, "avg_tok_per_sec": 35.0},
-    },
-]
+MOCK_AGGREGATE_2 = {**MOCK_AGGREGATE, "avg_tok_per_sec": 35.0}
 
 
 @pytest.mark.anyio
-@patch("loca_llama.api.routes.benchmark.detect_all_runtimes", return_value=MOCK_RUNTIMES)
-@patch("loca_llama.api.routes.benchmark.run_benchmark_sweep", return_value=MOCK_SWEEP_RESULTS)
-async def test_sweep_results_have_bar_chart_fields(mock_sweep, mock_det, client):
+@patch("loca_llama.api.routes.sweep.detect_all_runtimes", return_value=MOCK_RUNTIMES)
+@patch("loca_llama.api.routes.sweep.run_benchmark_suite", return_value=MOCK_RESULTS)
+@patch("loca_llama.api.routes.sweep.aggregate_results", side_effect=[MOCK_AGGREGATE, MOCK_AGGREGATE_2])
+async def test_sweep_results_have_bar_chart_fields(mock_agg, mock_suite, mock_det, client):
     """Sweep results include per-model avg_tok_per_sec for bar chart comparison."""
     start = await client.post("/api/benchmark/sweep", json={
         "runtime_name": "lm-studio",
@@ -188,7 +178,7 @@ async def test_sweep_results_have_bar_chart_fields(mock_sweep, mock_det, client)
         "num_runs": 2,
     })
     job_id = start.json()["job_id"]
-    await asyncio.sleep(0.2)
+    await asyncio.sleep(0.3)
 
     resp = await client.get(f"/api/benchmark/sweep/{job_id}")
     assert resp.status_code == 200

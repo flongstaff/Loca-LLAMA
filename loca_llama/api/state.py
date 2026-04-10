@@ -44,6 +44,7 @@ class SweepJob(BaseJob):
     total_combos: int = 0
     current_run_in_combo: int = 0
     combo_results: list[dict] = field(default_factory=list)
+    events: list[dict] = field(default_factory=list)
 
 
 @dataclass

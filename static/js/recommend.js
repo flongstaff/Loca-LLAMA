@@ -112,6 +112,7 @@ function renderRecTable() {
     { key: "memory_utilization_pct", label: "Util %" },
     { key: "tier", label: "Tier" },
     { key: "estimated_tok_per_sec", label: "Est. tok/s" },
+    { key: "benchmark_score", label: "Score" },
     { key: "max_context_k", label: "Max Ctx" },
   ];
 
@@ -125,14 +126,15 @@ function renderRecTable() {
 
   const rows = sorted
     .map(
-      (r) => `<tr data-model="${escapeHtml(r.model_name)}" class="cursor-pointer${recSelectedModel === r.model_name ? " active-row" : ""}">
+      (r) => `<tr data-model="${escapeHtml(r.model_name)}" class="cursor-pointer${recSelectedModel === r.model_name ? " active-row" : ""}" role="button" tabindex="0">
         <td class="num">${r.rank}</td>
         <td>${escapeHtml(r.model_name)}</td>
         <td>${escapeHtml(r.quant_name)}</td>
         <td class="num">${r.total_memory_gb.toFixed(1)}</td>
         <td class="num">${r.memory_utilization_pct.toFixed(0)}%</td>
         <td><span class="badge ${tierToCssClass(r.tier)}">${escapeHtml(r.tier_label)}</span></td>
-        <td class="num">${r.estimated_tok_per_sec != null ? r.estimated_tok_per_sec.toFixed(1) : "—"}</td>
+        <td class="num">${r.estimated_tok_per_sec != null ? r.estimated_tok_per_sec.toFixed(1) : "\u2014"}</td>
+        <td class="num">${r.benchmark_score != null ? `<span class="rec-card-score">${r.benchmark_score.toFixed(0)}</span>` : "\u2014"}</td>
         <td class="num">${escapeHtml(r.max_context_k)}</td>
       </tr>`
     )
@@ -158,7 +160,7 @@ function renderRecTable() {
   });
 
   container.querySelectorAll("tr[data-model]").forEach((tr) => {
-    tr.addEventListener("click", () => {
+    const handler = () => {
       const name = tr.dataset.model;
       if (recSelectedModel === name) {
         recSelectedModel = null;
@@ -169,6 +171,10 @@ function renderRecTable() {
         showRecDetail(name);
         renderRecTable();
       }
+    };
+    tr.addEventListener("click", handler);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handler(); }
     });
   });
 }
@@ -195,6 +201,7 @@ function showRecDetail(modelName) {
       <div class="detail-item"><span class="label">GPU Offload</span><span class="value">${result.offload_pct != null ? result.offload_pct.toFixed(0) + "%" : "—"}</span></div>
       <div class="detail-item"><span class="label">Context</span><span class="value">${(result.context_length / 1024).toFixed(0)}K</span></div>
       <div class="detail-item"><span class="label">Max Context</span><span class="value">${escapeHtml(result.max_context_k)}</span></div>
+      <div class="detail-item"><span class="label">Benchmark Score</span><span class="value">${result.benchmark_score != null ? `<span class="rec-card-score">${result.benchmark_score.toFixed(0)}/100</span>` : "\u2014"}</span></div>
     </div>`;
 }
 

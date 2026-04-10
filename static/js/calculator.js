@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { escapeHtml, tierToCssClass } from "./utils.js";
-import { drawBarChart } from "./chart.js";
+import { drawBarChart, observeResize, getChartPalette } from "./chart.js";
 
 let debounceTimer = null;
 let calculatorModels = [];
@@ -108,9 +108,9 @@ function renderBreakdownChart(data) {
     {
       label: "Required",
       segments: [
-        { label: "Model", value: data.model_size_gb, color: "#6c8cff" },
-        { label: "KV Cache", value: data.kv_cache_gb, color: "#4caf50" },
-        { label: "Overhead", value: data.overhead_gb, color: "#ff9800" },
+        { label: "Model", value: data.model_size_gb, color: getChartPalette(3)[0] },
+        { label: "KV Cache", value: data.kv_cache_gb, color: getChartPalette(3)[1] },
+        { label: "Overhead", value: data.overhead_gb, color: getChartPalette(3)[2] },
       ],
     },
   ];
@@ -122,16 +122,14 @@ function renderBreakdownChart(data) {
       chartData.push({
         label: hw.name,
         value: hw.memory_gb,
-        color: hw.headroom_gb >= 8 ? "#4caf50" : hw.headroom_gb >= 0 ? "#ff9800" : "#f44336",
+        color: hw.headroom_gb >= 8 ? getChartPalette(4)[1] : hw.headroom_gb >= 0 ? getChartPalette(4)[2] : getChartPalette(4)[3],
       });
     }
   }
 
-  drawBarChart(canvas, chartData, {
-    title: "Memory Breakdown vs Hardware",
-    unit: " GB",
-    height: 200,
-  });
+  const opts = { title: "Memory Breakdown vs Hardware", unit: " GB", height: 200 };
+  drawBarChart(canvas, chartData, opts);
+  observeResize(canvas, () => drawBarChart(canvas, chartData, opts));
 }
 
 function renderHardwareTable(hardware) {

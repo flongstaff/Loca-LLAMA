@@ -11,6 +11,7 @@ venv/
 .coverage
 .claude/settings.local.json
 rpi/
+.claude/worktrees/
 .aider*
 
 # Personal documentation (not for public repo)
@@ -31,6 +32,19 @@ benchmark_results.csv
 # Benchmark results (local dev artifacts)
 quality_results.json
 user_benchmark_results.json
+
+# Benchmark runner scripts and logs (local, not for repo)
+benchmark_log*.txt
+bench_all.sh
+bench_all_models.py
+direct_bench.py
+unified_report.html
+loca_llama/benchmark_doc_updater.py
+loca-llama-results/
+results/
+loca-llama-results/
+results/
+results/
 
 # Local testing artifacts
 pytest-of-flong/

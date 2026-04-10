@@ -56,7 +56,7 @@ def generate_sql_report(
         cat = categorize_model(model, runtime_str)
         grouped_models.setdefault(cat, []).append(model)
 
-    num_cols = 6 + len(difficulties)  # model + score + diffs + tps + ttft + time + retries
+    num_cols = 7 + len(difficulties)  # model + score + diffs + tps + ttft + time + cost + retries
     for cat in CATEGORY_ORDER:
         cat_models = grouped_models.get(cat)
         if not cat_models:
@@ -89,6 +89,12 @@ def generate_sql_report(
             total_time = sum(r.total_ms for r in mr)
             retries = sum(r.retries for r in mr)
 
+            total_pt = sum(getattr(r, "prompt_tokens", 0) for r in mr)
+            total_ct = sum(getattr(r, "completion_tokens", 0) for r in mr)
+            from .benchmark_results import estimate_cost_cents
+            cost = estimate_cost_cents(total_pt, total_ct, runtime_str, model)
+            cost_str = "free" if cost == 0 else f"${cost / 100:.2f}"
+
             model_short = html.escape(model[:50])
             pct_cls = "score-high" if pct >= 80 else "score-mid" if pct >= 50 else "score-low"
 
@@ -100,6 +106,7 @@ def generate_sql_report(
                 f'<td>{avg_tps:.1f}</td>'
                 f'<td>{avg_ttft:.0f}</td>'
                 f'<td>{total_time / 1000:.1f}s</td>'
+                f'<td>{cost_str}</td>'
                 f'<td>{retries}</td>'
                 f'</tr>\n'
             )
@@ -585,7 +592,7 @@ def generate_sql_report(
   <thead><tr>
     <th>Model</th><th>Score</th>
     {diff_headers}
-    <th>Avg tok/s</th><th>Avg TTFT (ms)</th><th>Total Time</th><th>Retries</th>
+    <th>Avg tok/s</th><th>Avg TTFT (ms)</th><th>Total Time</th><th>Cost</th><th>Retries</th>
   </tr></thead>
   <tbody>{scoreboard_rows}</tbody>
 </table>
@@ -1271,12 +1278,15 @@ def generate_sql_report(
         ...batchInsert('products', SEED.products, 50),
         ...batchInsert('orders', SEED.orders, 50),
         ...batchInsert('order_items', SEED.order_items, 100),
+        ...batchInsert('categories', SEED.categories, 50),
+        ...batchInsert('returns', SEED.returns, 50),
       ];
       for (const sql of allStmts) {{
         await conn.query(sql);
       }}
       status.textContent = 'Database ready. ' + SEED.customers.length + ' customers, '
-        + SEED.products.length + ' products, ' + SEED.orders.length + ' orders loaded.';
+        + SEED.products.length + ' products, ' + SEED.orders.length + ' orders, '
+        + SEED.categories.length + ' categories, ' + SEED.returns.length + ' returns loaded.';
     }} catch(e) {{
       status.textContent = '';
       loading = false;

@@ -23,7 +23,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from .quality_bench import call_openai_api, call_openai_with_tools
+from .llm_client import call_openai_api, call_openai_with_tools
 
 
 # ── Schema DDL ──────────────────────────────────────────────────────────────
@@ -991,6 +991,44 @@ QUESTIONS: list[SQLQuestion] = _init_questions()
 
 # ── SQL Extraction ──────────────────────────────────────────────────────────
 
+_UNICODE_QUOTE_TABLE = str.maketrans({
+    "\u201c": '"',  # " LEFT DOUBLE QUOTATION MARK
+    "\u201d": '"',  # " RIGHT DOUBLE QUOTATION MARK
+    "\u2018": "'",  # ' LEFT SINGLE QUOTATION MARK
+    "\u2019": "'",  # ' RIGHT SINGLE QUOTATION MARK
+    "\u201a": "'",  # ‚ SINGLE LOW-9 QUOTATION MARK
+    "\u201b": "'",  # ‛ SINGLE HIGH-REVERSED-9 QUOTATION MARK
+    "\u201e": '"',  # „ DOUBLE LOW-9 QUOTATION MARK
+    "\u201f": '"',  # ‟ DOUBLE HIGH-REVERSED-9 QUOTATION MARK
+    "\u2032": "'",  # ′ PRIME
+    "\u2033": '"',  # ″ DOUBLE PRIME
+    "\u00ab": '"',  # « LEFT-POINTING DOUBLE ANGLE QUOTATION MARK
+    "\u00bb": '"',  # » RIGHT-POINTING DOUBLE ANGLE QUOTATION MARK
+    "\u2039": "'",  # ‹ SINGLE LEFT-POINTING ANGLE QUOTATION MARK
+    "\u203a": "'",  # › SINGLE RIGHT-POINTING ANGLE QUOTATION MARK
+    "\uff02": '"',  # ＂ FULLWIDTH QUOTATION MARK
+    "\uff07": "'",  # ＇ FULLWIDTH APOSTROPHE
+})
+
+# Matches backslash-escaped quotes that SQLite doesn't understand.
+# Models sometimes emit \' or \" (C-style) instead of SQLite's '' doubling.
+_BACKSLASH_ESCAPE_RE = re.compile(r"\\(['\"])")
+
+
+def _normalize_sql_quotes(sql: str) -> str:
+    """Normalize unicode quotes and backslash escapes for SQLite compatibility.
+
+    Reasoning-heavy models sometimes emit:
+    1. Curly/smart/fullwidth quotes that SQLite doesn't recognise
+    2. Backslash escapes (\\' or \\") instead of SQLite's '' convention
+
+    Both cause "unrecognized token" errors on otherwise-correct queries.
+    """
+    sql = sql.translate(_UNICODE_QUOTE_TABLE)
+    sql = _BACKSLASH_ESCAPE_RE.sub(r"\1", sql)
+    return sql
+
+
 def extract_sql(text: str) -> str:
     """Extract SQL from model response (markdown fences or raw text)."""
     # Strip thinking tags
@@ -999,14 +1037,14 @@ def extract_sql(text: str) -> str:
     # Try ```sql ... ``` fences first
     matches = re.findall(r"```(?:sql)?\s*\n(.*?)```", text, re.DOTALL)
     if matches:
-        return matches[-1].strip()  # Take last SQL block (most likely the final answer)
+        return _normalize_sql_quotes(matches[-1].strip())  # Take last SQL block (most likely the final answer)
 
     # Try to find SELECT statement
     m = re.search(r"(SELECT\b.+?)(?:;|\Z)", text, re.DOTALL | re.IGNORECASE)
     if m:
-        return m.group(1).strip().rstrip(";") + ";"
+        return _normalize_sql_quotes(m.group(1).strip().rstrip(";") + ";")
 
-    return text.strip()
+    return _normalize_sql_quotes(text.strip())
 
 
 # ── Safe Execution ──────────────────────────────────────────────────────────
@@ -1048,9 +1086,20 @@ def execute_sql_safe(
         if upper.startswith(prefix):
             raise ValueError(f"Blocked SQL statement: {prefix}")
 
-    cursor = conn.execute(sql)
-    columns = [desc[0].lower() for desc in cursor.description] if cursor.description else []
-    rows = cursor.fetchmany(10000)  # Cap row count
+    # Use progress_handler as a query timeout mechanism.
+    # The handler is called roughly every N SQLite VM instructions;
+    # returning non-zero cancels the query.
+    deadline = time.monotonic() + timeout
+    def _check_timeout() -> int:
+        return 1 if time.monotonic() > deadline else 0
+
+    conn.set_progress_handler(_check_timeout, 1000)
+    try:
+        cursor = conn.execute(sql)
+        columns = [desc[0].lower() for desc in cursor.description] if cursor.description else []
+        rows = cursor.fetchmany(10000)  # Cap row count
+    finally:
+        conn.set_progress_handler(None, 0)
     return columns, rows
 
 
@@ -1124,11 +1173,11 @@ def _values_close(a: Any, b: Any, rel_tol: float = 0.01) -> bool:
     return a == b
 
 
-def _rows_close(exp_row: tuple, act_row: tuple) -> bool:
+def _rows_close(exp_row: tuple, act_row: tuple, rel_tol: float = 0.01) -> bool:
     """Return True if all values in the row are within tolerance."""
     if len(exp_row) != len(act_row):
         return False
-    return all(_values_close(e, a) for e, a in zip(exp_row, act_row))
+    return all(_values_close(e, a, rel_tol=rel_tol) for e, a in zip(exp_row, act_row))
 
 
 def compare_results(
@@ -1137,15 +1186,18 @@ def compare_results(
     actual_cols: list[str],
     actual_rows: list[tuple],
     order_matters: bool = False,
+    strict: bool = False,
 ) -> tuple[bool, str]:
     """Compare expected and actual SQL results.
 
     Column name checking is relaxed: if column *count* matches, column names
     are not required to match exactly (models often use different aliases).
-    Numeric value comparison uses 1% relative tolerance.
+    Numeric value comparison uses 1% relative tolerance (0.1% when strict=True).
+    When strict=True, fuzzy/tolerance-based fallback matching is skipped.
 
     Returns (match: bool, reason: str).
     """
+    rel_tol = 0.001 if strict else 0.01
     # Check column count matches (names are not required to be identical)
     if len(expected_cols) != len(actual_cols):
         return False, f"Column count mismatch: expected {len(expected_cols)}, got {len(actual_cols)}"
@@ -1160,19 +1212,21 @@ def compare_results(
 
     if order_matters:
         for i, (exp_row, act_row) in enumerate(zip(exp_normalized, act_normalized)):
-            if exp_row != act_row and not _rows_close(exp_row, act_row):
+            if exp_row != act_row and not _rows_close(exp_row, act_row, rel_tol=rel_tol):
                 return False, f"Row {i} mismatch: expected {exp_row}, got {act_row}"
         return True, ""
     else:
         # Unordered: try sorted comparison first, then tolerance-based
         if sorted(str(r) for r in exp_normalized) == sorted(str(r) for r in act_normalized):
             return True, ""
+        if strict:
+            return False, "Result sets differ (strict unordered comparison)"
         # Fallback: check each expected row has a matching actual row within tolerance
         unmatched_exp = list(exp_normalized)
         unmatched_act = list(act_normalized)
         for exp_row in exp_normalized:
             for act_row in unmatched_act:
-                if _rows_close(exp_row, act_row):
+                if _rows_close(exp_row, act_row, rel_tol=rel_tol):
                     unmatched_act.remove(act_row)
                     unmatched_exp.remove(exp_row)
                     break
@@ -1204,6 +1258,10 @@ class SQLTaskResult:
     total_ms: float = 0.0
     retries: int = 0
     complexity: dict[str, int] = field(default_factory=dict)
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    pass_count: int = 0
+    run_count: int = 1
 
 
 # ── Benchmark Runner ────────────────────────────────────────────────────────
@@ -1240,6 +1298,7 @@ def run_sql_question(
     model: str,
     api_key: str | None = None,
     max_retries: int = 2,
+    strict: bool = False,
 ) -> SQLTaskResult:
     """Run a single SQL question with agentic retry loop."""
     prompt = _build_prompt(question)
@@ -1251,6 +1310,8 @@ def run_sql_question(
     last_total_ms = 0.0
     last_actual_cols: list[str] | None = None
     last_actual_rows: list[tuple] | None = None
+    total_pt = 0
+    total_ct = 0
 
     for attempt in range(1 + max_retries):
         if attempt > 0:
@@ -1264,17 +1325,20 @@ def run_sql_question(
             )
 
         try:
-            response, tps, ttft, total_ms, _, _ = call_openai_api(
+            response, tps, ttft, total_ms, pt, ct = call_openai_api(
                 base_url, model, prompt, api_key=api_key,
                 max_tokens=1024, temperature=0.3,
                 system_prompt=_SYSTEM_PROMPT,
             )
+            total_pt += pt
+            total_ct += ct
         except Exception as e:
             return SQLTaskResult(
                 question_id=question.id, question=question.question,
                 difficulty=question.difficulty, model=model,
                 status="error", score=0.0, error_message=f"API error: {e}",
                 retries=retries,
+                prompt_tokens=total_pt, completion_tokens=total_ct,
             )
 
         sql = extract_sql(response)
@@ -1299,6 +1363,7 @@ def run_sql_question(
             question.expected_columns, question.expected_result,
             actual_cols, actual_rows,
             order_matters=question.order_matters,
+            strict=strict,
         )
 
         if match:
@@ -1312,6 +1377,7 @@ def run_sql_question(
                 speed_tps=tps, ttft_ms=ttft, total_ms=total_ms,
                 retries=retries,
                 complexity=_analyze_sql_complexity(sql),
+                prompt_tokens=total_pt, completion_tokens=total_ct,
             )
         else:
             last_error = reason
@@ -1322,7 +1388,7 @@ def run_sql_question(
     if status == "fail" and last_actual_rows is not None:
         # Partial credit: row count matches but values differ
         if len(last_actual_rows) == len(question.expected_result):
-            score = 0.5
+            score = 0.0 if strict else 0.5
 
     return SQLTaskResult(
         question_id=question.id, question=question.question,
@@ -1336,6 +1402,7 @@ def run_sql_question(
         speed_tps=last_tps, ttft_ms=last_ttft, total_ms=last_total_ms,
         retries=retries,
         complexity=_analyze_sql_complexity(last_sql) if last_sql else {},
+        prompt_tokens=total_pt, completion_tokens=total_ct,
     )
 
 
@@ -1370,6 +1437,7 @@ def run_sql_question_tool_use(
     model: str,
     api_key: str | None = None,
     max_retries: int = 3,
+    strict: bool = False,
 ) -> SQLTaskResult:
     """Run a single SQL question using tool use / function calling.
 
@@ -1400,6 +1468,7 @@ def run_sql_question_tool_use(
                 question_id=question.id, question=question.question,
                 difficulty=question.difficulty, model=model,
                 status="error", error_message=f"API error: {e}",
+                prompt_tokens=prompt_tok, completion_tokens=comp_tok,
             )
 
         # Check for tool calls
@@ -1437,6 +1506,7 @@ def run_sql_question_tool_use(
                 question.expected_columns, question.expected_result,
                 actual_cols, actual_rows,
                 order_matters=question.order_matters,
+                strict=strict,
             )
 
             if match:
@@ -1452,6 +1522,7 @@ def run_sql_question_tool_use(
                     speed_tps=tps, total_ms=total_time,
                     retries=attempt,
                     complexity=_analyze_sql_complexity(sql),
+                    prompt_tokens=prompt_tok, completion_tokens=comp_tok,
                 )
             else:
                 last_error = reason
@@ -1468,8 +1539,16 @@ def run_sql_question_tool_use(
                 })
         else:
             # No tool call — try regex extraction as fallback
-            content = msg.get("content", "")
-            sql = extract_sql(content)
+            # For thinking models, combine reasoning_content + content
+            content = msg.get("content", "") or ""
+            reasoning = msg.get("reasoning_content", "") or ""
+            if reasoning and content:
+                full_text = f"<think>{reasoning}</think>\n{content}"
+            elif reasoning:
+                full_text = reasoning
+            else:
+                full_text = content
+            sql = extract_sql(full_text)
             if sql:
                 last_sql = sql
                 try:
@@ -1478,6 +1557,7 @@ def run_sql_question_tool_use(
                         question.expected_columns, question.expected_result,
                         actual_cols, actual_rows,
                         order_matters=question.order_matters,
+                        strict=strict,
                     )
                     if match:
                         tps = comp_tok / (total_time / 1000) if total_time > 0 else 0
@@ -1492,6 +1572,7 @@ def run_sql_question_tool_use(
                             speed_tps=tps, total_ms=total_time,
                             retries=attempt,
                             complexity=_analyze_sql_complexity(sql),
+                            prompt_tokens=prompt_tok, completion_tokens=comp_tok,
                         )
                     last_error = reason
                 except (ValueError, sqlite3.Error) as e:
@@ -1510,9 +1591,11 @@ def run_sql_question_tool_use(
         question_id=question.id, question=question.question,
         difficulty=question.difficulty, model=model,
         status="fail" if last_sql else "error",
+        score=0.0,
         generated_sql=last_sql, error_message=last_error,
         total_ms=total_time, retries=max_retries,
         complexity=_analyze_sql_complexity(last_sql) if last_sql else {},
+        prompt_tokens=prompt_tok, completion_tokens=comp_tok,
     )
 
 
@@ -1525,7 +1608,9 @@ def run_sql_benchmark(
     max_retries: int = 2,
     progress_callback: Any = None,
     mode: str = "auto",
-) -> list[SQLTaskResult]:
+    strict: bool = False,
+    num_runs: int = 1,
+) -> tuple[list[SQLTaskResult], float]:
     """Run SQL benchmark against specified models.
 
     Args:
@@ -1536,10 +1621,13 @@ def run_sql_benchmark(
         difficulties: Filter by difficulty tier (None = all).
         max_retries: Max retries per question.
         progress_callback: Called with (model_idx, total_models, question_idx, total_questions).
+        strict: Use stricter comparison (tighter tolerance, no fuzzy fallback).
+        num_runs: Number of runs per question for pass@k style scoring.
 
     Returns:
-        List of SQLTaskResult for all models and questions.
+        Tuple of (list of SQLTaskResult for all models and questions, wall-clock seconds).
     """
+    t0 = time.perf_counter()
     questions = QUESTIONS
     if difficulties:
         valid = {d.lower() for d in difficulties}
@@ -1563,27 +1651,79 @@ def run_sql_benchmark(
                 tier_label = f"[{question.difficulty:>7}]"
                 print(f"  {tier_label} Q{question.id}: {question.question[:55]}...", end=" ", flush=True)
 
-                if mode == "tool-use":
-                    result = run_sql_question_tool_use(
-                        conn, question, base_url, model,
-                        api_key=api_key, max_retries=max_retries,
+                if num_runs > 1:
+                    run_results = []
+                    for run_idx in range(num_runs):
+                        if mode == "tool-use":
+                            r = run_sql_question_tool_use(
+                                conn, question, base_url, model,
+                                api_key=api_key, max_retries=max_retries, strict=strict,
+                            )
+                        elif mode == "prompt":
+                            r = run_sql_question(
+                                conn, question, base_url, model,
+                                api_key=api_key, max_retries=max_retries, strict=strict,
+                            )
+                        else:
+                            try:
+                                r = run_sql_question_tool_use(
+                                    conn, question, base_url, model,
+                                    api_key=api_key, max_retries=max_retries, strict=strict,
+                                )
+                            except Exception:
+                                r = run_sql_question(
+                                    conn, question, base_url, model,
+                                    api_key=api_key, max_retries=max_retries, strict=strict,
+                                )
+                        run_results.append(r)
+
+                    passes = sum(1 for r in run_results if r.status == "pass")
+                    best = next((r for r in run_results if r.status == "pass"), run_results[0])
+                    result = SQLTaskResult(
+                        question_id=question.id,
+                        question=question.question,
+                        difficulty=question.difficulty,
+                        model=model,
+                        status="pass" if passes > 0 else best.status,
+                        score=passes / num_runs,
+                        generated_sql=best.generated_sql,
+                        actual_result=best.actual_result,
+                        expected_result=best.expected_result,
+                        expected_columns=best.expected_columns,
+                        actual_columns=best.actual_columns,
+                        error_message=best.error_message if passes == 0 else "",
+                        mismatch_reason=best.mismatch_reason if passes == 0 else "",
+                        speed_tps=sum(r.speed_tps for r in run_results) / len(run_results) if run_results else 0,
+                        ttft_ms=sum(r.ttft_ms for r in run_results) / len(run_results) if run_results else 0,
+                        total_ms=sum(r.total_ms for r in run_results),
+                        retries=sum(r.retries for r in run_results),
+                        prompt_tokens=sum(r.prompt_tokens for r in run_results),
+                        completion_tokens=sum(r.completion_tokens for r in run_results),
+                        pass_count=passes,
+                        run_count=num_runs,
                     )
-                elif mode == "prompt":
-                    result = run_sql_question(
-                        conn, question, base_url, model,
-                        api_key=api_key, max_retries=max_retries,
-                    )
-                else:  # auto — try tool use, fall back to prompt
-                    try:
+                else:
+                    if mode == "tool-use":
                         result = run_sql_question_tool_use(
                             conn, question, base_url, model,
-                            api_key=api_key, max_retries=max_retries,
+                            api_key=api_key, max_retries=max_retries, strict=strict,
                         )
-                    except Exception:
+                    elif mode == "prompt":
                         result = run_sql_question(
                             conn, question, base_url, model,
-                            api_key=api_key, max_retries=max_retries,
+                            api_key=api_key, max_retries=max_retries, strict=strict,
                         )
+                    else:
+                        try:
+                            result = run_sql_question_tool_use(
+                                conn, question, base_url, model,
+                                api_key=api_key, max_retries=max_retries, strict=strict,
+                            )
+                        except Exception:
+                            result = run_sql_question(
+                                conn, question, base_url, model,
+                                api_key=api_key, max_retries=max_retries, strict=strict,
+                            )
                 results.append(result)
 
                 status_color = {"pass": "\033[32m", "fail": "\033[31m", "error": "\033[33m"}
@@ -1598,7 +1738,7 @@ def run_sql_benchmark(
         finally:
             conn.close()
 
-    return results
+    return results, time.perf_counter() - t0
 
 
 # ── Summary ─────────────────────────────────────────────────────────────────
@@ -1606,14 +1746,20 @@ def run_sql_benchmark(
 DIFFICULTY_ORDER = {"trivial": 0, "easy": 1, "medium": 2, "hard": 3}
 
 
-def print_sql_summary(results: list[SQLTaskResult]) -> None:
+def print_sql_summary(
+    results: list[SQLTaskResult],
+    total_seconds: float | None = None,
+) -> None:
     """Print SQL benchmark summary table."""
+    from .benchmark_results import estimate_cost_cents
+
     if not results:
         print("  No results.")
         return
 
     models = sorted(set(r.model for r in results))
     difficulties = sorted(set(r.difficulty for r in results), key=lambda d: DIFFICULTY_ORDER.get(d, 99))
+    has_multirun = any(r.run_count > 1 for r in results)
 
     print(f"\n{'='*80}")
     print("  SQL BENCHMARK RESULTS")
@@ -1623,7 +1769,7 @@ def print_sql_summary(results: list[SQLTaskResult]) -> None:
     header = f"{'Model':<40} {'Score':>7}"
     for d in difficulties:
         header += f" {d.capitalize():>8}"
-    header += f" {'TPS':>7} {'TTFT':>7}"
+    header += f" {'TPS':>7} {'TTFT':>7} {'Cost':>7}"
     print(header)
     print("-" * len(header))
 
@@ -1632,18 +1778,34 @@ def print_sql_summary(results: list[SQLTaskResult]) -> None:
         total_pass = sum(1 for r in mr if r.status == "pass")
         total_q = len(mr)
 
-        line = f"{model[:38]:<40} {total_pass}/{total_q:>3}"
+        if has_multirun:
+            pass_str = f"{sum(r.pass_count for r in mr)}/{sum(r.run_count for r in mr):>3}"
+        else:
+            pass_str = f"{total_pass}/{total_q:>3}"
+
+        line = f"{model[:38]:<40} {pass_str}"
         for d in difficulties:
             dr = [r for r in mr if r.difficulty == d]
             d_pass = sum(1 for r in dr if r.status == "pass")
-            line += f" {d_pass}/{len(dr):>5}"
+            if has_multirun:
+                d_pass = sum(r.pass_count for r in dr)
+                d_total = sum(r.run_count for r in dr)
+                line += f" {d_pass}/{d_total:>5}"
+            else:
+                line += f" {d_pass}/{len(dr):>5}"
 
         tps_vals = [r.speed_tps for r in mr if r.speed_tps > 0]
         avg_tps = sum(tps_vals) / len(tps_vals) if tps_vals else 0
         ttft_vals = [r.ttft_ms for r in mr if r.ttft_ms > 0]
         avg_ttft = sum(ttft_vals) / len(ttft_vals) if ttft_vals else 0
 
-        line += f" {avg_tps:>6.0f} {avg_ttft:>6.0f}ms"
+        total_pt = sum(r.prompt_tokens for r in mr)
+        total_ct = sum(r.completion_tokens for r in mr)
+        runtime = getattr(mr[0], "_runtime", "local")  # fallback
+        cost = estimate_cost_cents(total_pt, total_ct, runtime, model)
+        cost_str = "free" if cost == 0 else f"{cost:.1f}\u00a2"
+
+        line += f" {avg_tps:>6.0f} {avg_ttft:>6.0f}ms {cost_str:>7}"
         print(line)
 
     # Per-question heatmap (text-based)
@@ -1665,11 +1827,18 @@ def print_sql_summary(results: list[SQLTaskResult]) -> None:
             r = next((r for r in results if r.model == model and r.question_id == qid), None)
             if r is None:
                 print(f" {'--':>15}", end="")
+            elif r.run_count > 1:
+                color = {"pass": "\033[32m", "fail": "\033[31m", "error": "\033[33m"}.get(r.status, "")
+                reset = "\033[0m"
+                print(f" {color}{r.pass_count}/{r.run_count:>13}{reset}", end="")
             else:
                 color = {"pass": "\033[32m", "fail": "\033[31m", "error": "\033[33m"}.get(r.status, "")
                 reset = "\033[0m"
                 print(f" {color}{r.status.upper():>15}{reset}", end="")
         print()
+
+    if total_seconds is not None:
+        print(f"\n  Total time: {total_seconds:.1f}s")
 
 
 # ── Result Persistence ──────────────────────────────────────────────────────
@@ -1677,9 +1846,10 @@ def print_sql_summary(results: list[SQLTaskResult]) -> None:
 def results_to_record(
     results: list[SQLTaskResult],
     runtime_name: str,
+    total_seconds: float | None = None,
 ) -> "BenchmarkRecord":
     """Convert SQLTaskResults to a BenchmarkRecord for saving."""
-    from .benchmark_results import BenchmarkRecord
+    from .benchmark_results import BenchmarkRecord, estimate_cost_cents
 
     if not results:
         return BenchmarkRecord(type="sql", model="unknown", runtime=runtime_name)
@@ -1700,6 +1870,10 @@ def results_to_record(
     tps_vals = [r.speed_tps for r in results if r.speed_tps > 0]
     avg_tps = sum(tps_vals) / len(tps_vals) if tps_vals else 0
 
+    total_pt = sum(r.prompt_tokens for r in results)
+    total_ct = sum(r.completion_tokens for r in results)
+    cost = estimate_cost_cents(total_pt, total_ct, runtime_name, model)
+
     questions_detail = [
         {
             "id": r.question_id,
@@ -1711,22 +1885,31 @@ def results_to_record(
             "ttft_ms": r.ttft_ms,
             "retries": r.retries,
             "error": r.error_message,
+            "prompt_tokens": r.prompt_tokens,
+            "completion_tokens": r.completion_tokens,
         }
         for r in results
     ]
+
+    quality_scores: dict[str, Any] = {
+        "total_pass": total_pass,
+        "total_fail": total_fail,
+        "total_error": total_error,
+        "total_questions": total_q,
+        "pass_rate": total_pass / total_q if total_q else 0,
+        "by_difficulty": by_difficulty,
+        "questions": questions_detail,
+    }
+    if total_seconds is not None:
+        quality_scores["total_time_seconds"] = total_seconds
 
     return BenchmarkRecord(
         type="sql",
         model=model,
         runtime=runtime_name,
         tokens_per_second=avg_tps,
-        quality_scores={
-            "total_pass": total_pass,
-            "total_fail": total_fail,
-            "total_error": total_error,
-            "total_questions": total_q,
-            "pass_rate": total_pass / total_q if total_q else 0,
-            "by_difficulty": by_difficulty,
-            "questions": questions_detail,
-        },
+        prompt_tokens=total_pt,
+        generated_tokens=total_ct,
+        quality_scores=quality_scores,
+        extra={"cost_cents": cost},
     )

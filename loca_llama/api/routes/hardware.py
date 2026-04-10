@@ -63,6 +63,49 @@ async def detect_hardware() -> HardwareDetectResponse:
         )
 
 
+@router.get("/onboarding")
+async def onboarding_status() -> dict:
+    """Combined onboarding payload: first_run flag, hardware, providers."""
+    import asyncio
+    from loca_llama.providers import discover_providers, is_first_run
+    from typing import Any
+
+    first_run = is_first_run()
+    hw: dict[str, Any] = {}
+    try:
+        result = detect_mac()
+        if result:
+            name, spec = result
+            hw = {
+                "name": name, "chip": spec.chip,
+                "memory_gb": spec.memory_gb, "cpu_cores": spec.cpu_cores,
+                "gpu_cores": spec.gpu_cores,
+                "memory_bandwidth_gbs": spec.memory_bandwidth_gbs,
+            }
+    except Exception:
+        pass
+
+    providers: list[dict[str, Any]] = []
+    try:
+        found = await asyncio.to_thread(discover_providers, False)
+        providers = [
+            {"name": p.name, "label": p.label, "status": p.status, "model_count": len(p.models)}
+            for p in found
+        ]
+    except Exception:
+        pass
+
+    return {"first_run": first_run, "hardware": hw, "providers": providers}
+
+
+@router.post("/onboarding/dismiss")
+async def dismiss_onboarding() -> dict[str, str]:
+    """Mark onboarding as complete."""
+    from loca_llama.providers import mark_onboarding_done
+    mark_onboarding_done()
+    return {"status": "ok"}
+
+
 @router.get("/{name}", response_model=HardwareResponse)
 async def get_hardware(name: str) -> HardwareResponse:
     """Return a single hardware specification by name."""

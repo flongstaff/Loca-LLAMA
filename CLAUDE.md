@@ -43,3 +43,24 @@ python3 -m pytest --coverage     # With coverage
   - `unified_report.py` — Unified mega-report combining all benchmarks
   - `code_sandbox.py` — Safe code execution for quality/eval scoring
 - `tests/` — pytest test suite
+
+## Benchmark Data & Docs
+
+- **READ FIRST:** `BENCHMARK_STATUS.md` — what's done, what's TODO, what NOT to re-run
+- **Results location:** `~/.loca-llama/results/` — JSON files per run, read by `unified_report.py`
+- **Runner script:** `bench_all.sh` (root, gitignored) — runs all 5 benchmarks across all models
+- **Key docs (source of truth for settings/results):**
+  - `BENCHMARK_STATUS.md` — **start here** — current status, TODO list, rules for benchmark sessions
+  - `docs/benchmark_history.md` — complete run history, settings timeline, best known settings
+  - `docs/definitive_model_settings.md` — proven per-model settings backed by data
+  - `docs/benchmark_audit.md` — data integrity audit, JSON vs terminal-only tracking
+  - `docs/omlx_optimization_guide.md` — comprehensive oMLX tuning reference
+  - `docs/benchmark_comparison.md` — comparison with sql-benchmark.nicklothian.com
+  - `docs/community_benchmark_comparison.md` — community benchmarks from M4 Pro users, untested settings
+  - `docs/done_vs_todo.md` — what's been done/tried vs what hasn't — prevents duplicate work
+- **Rules:**
+  - Read `BENCHMARK_STATUS.md` before running ANY benchmark
+  - Never change oMLX settings mid-benchmark
+  - Never re-run benchmarks that already have JSON results
+  - Always verify JSON was saved after each run
+  - Always update docs after runs

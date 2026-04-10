@@ -11,6 +11,7 @@ from loca_llama.analyzer import (
     max_context_for_model,
     recommend_models,
     VALID_USE_CASES,
+    _load_benchmark_scores,
 )
 from loca_llama.api.schemas import (
     RecommendItem,
@@ -50,6 +51,7 @@ async def get_recommendations(req: RecommendRequest) -> RecommendResponse:
             )
 
         results = recommend_models(mac, use_case=req.use_case, top_n=8)
+        scores = _load_benchmark_scores()
 
         items: list[RecommendItem] = []
         for rank, est in enumerate(results, 1):
@@ -83,6 +85,7 @@ async def get_recommendations(req: RecommendRequest) -> RecommendResponse:
                     ),
                     context_length=est.context_length,
                     max_context_k=max_ctx_k,
+                    benchmark_score=round(scores[est.model.name], 1) if est.model.name in scores else None,
                 )
             )
 

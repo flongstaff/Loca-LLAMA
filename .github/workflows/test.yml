@@ -20,7 +20,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev]" ruff
+
+      - name: Lint
+        run: ruff check loca_llama/
 
       - name: Run tests
         run: python -m pytest tests/ -q --tb=short

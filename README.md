@@ -15,7 +15,7 @@ Running LLMs locally on Apple Silicon means juggling memory limits, quantization
 - **GPU & batch optimization** — Find optimal GPU layer allocation and batch sizes
 - **Local model scanner** — Auto-detect models from LM Studio, llama.cpp, HuggingFace cache, and MLX
 - **HuggingFace search** — Browse and search GGUF and MLX models online
-- **Comprehensive benchmarking** — Speed (tok/s, TTFT, percentiles), quality (10 coding tasks), SQL generation (25 questions), standard evals (GSM8K, ARC, HellaSwag, IFEval, HumanEval, MMLU), concurrent throughput
+- **Comprehensive benchmarking** — Five benchmark types with unified reporting (see [Benchmarking](#benchmarking) below)
 - **Unified HTML reports** — Rich scorecard with leaderboard, heatmaps, radar charts, per-model detail cards
 - **Three interfaces** — CLI commands, interactive terminal UI, and a web dashboard
 - **Zero core dependencies** — Pure Python 3.11+, no pip installs needed for CLI/TUI
@@ -127,7 +127,35 @@ loca-llama batch-optimize --model "Qwen 2.5 32B"
 loca-llama batch-optimize --model "Qwen 2.5 32B" --preference high  # Max throughput
 ```
 
-### Run benchmarks
+### Show memory status
+
+```bash
+loca-llama memory
+```
+
+### List available configs
+
+```bash
+loca-llama list-hw        # All Apple Silicon configs
+loca-llama list-models    # All models in the database
+loca-llama list-quants    # Quantization format explanations
+```
+
+## Benchmarking
+
+Loca-LLAMA includes a five-part benchmark suite that tests local LLMs across speed, quality, SQL generation, standard evaluations, and concurrent throughput. All results are stored in `~/.loca-llama/results/` and can be combined into a single unified HTML scorecard.
+
+### Benchmark types
+
+| Benchmark | What it measures | Key metrics |
+|-----------|-----------------|-------------|
+| **Speed** | Raw inference performance | tok/s generation, tok/s prefill, TTFT, P50/P95/P99 latency |
+| **Quality** | 10 coding/reasoning tasks with code execution | Pass rate, correctness via sandboxed execution |
+| **SQL** | 25 SQL generation questions across 4 difficulty tiers | Accuracy per tier, agentic retry scoring, heatmap reports |
+| **Eval** | Standard LLM evals (GSM8K, ARC, HellaSwag, IFEval, HumanEval, MMLU) | Per-benchmark accuracy, composite score |
+| **Throughput** | Concurrent load testing with ramped concurrency | Requests/sec, latency under load, error rate |
+
+### Running benchmarks
 
 ```bash
 # Speed benchmark (against running LM Studio, oMLX, or llama.cpp server)
@@ -165,19 +193,28 @@ loca-llama results --type sql --compare      # Side-by-side comparison
 loca-llama monitor                           # Monitor LLM API traffic
 ```
 
-### Show memory status
+### Tested model lineup
 
-```bash
-loca-llama memory
-```
+All benchmarks have been run on an M4 Pro 48GB with oMLX. The current model roster:
 
-### List available configs
+| Model | Size | Type | Speed (tok/s) | Role |
+|-------|------|------|---------------|------|
+| Qwen3.5-2B-MLX-8bit | 2.5 GB | Dense | ~117 | Draft, commits, quick tasks |
+| Qwen3.5-9B-8bit | 9.7 GB | Dense | ~26 | Fast reasoning, backup |
+| gpt-oss-20b-MXFP4-Q8 | 11 GB | Dense | ~66 | Fast coding, tool-calling |
+| Qwen3.5-27B-Opus-Distilled-4bit | 14.1 GB | Dense | ~13 | Reasoning |
+| Qwen3.5-27B-Opus-Distilled-6bit | 20 GB | Dense | ~11 | Reasoning (higher quality, slower) |
+| Qwen3.5-35B-A3B-6bit | 27 GB | MoE (3B active) | ~60 | Primary all-rounder |
 
-```bash
-loca-llama list-hw        # All Apple Silicon configs
-loca-llama list-models    # All models in the database
-loca-llama list-quants    # Quantization format explanations
-```
+### Benchmark documentation
+
+Detailed results, settings, and tuning guides:
+
+- **[Benchmark History](docs/benchmark_history.md)** — Complete run history, settings timeline, and best known configurations
+- **[Definitive Model Settings](docs/definitive_model_settings.md)** — Proven per-model sampling parameters backed by benchmark data
+- **[oMLX Optimization Guide](docs/omlx_optimization_guide.md)** — Comprehensive tuning reference for oMLX on Apple Silicon
+- **[Benchmark Comparison](docs/benchmark_comparison.md)** — How local results compare to sql-benchmark.nicklothian.com
+- **[Optimization Plan](docs/plans/benchmark_optimization_plan.md)** — Master plan for systematic benchmark optimization
 
 ## Interactive Terminal UI
 
@@ -270,6 +307,11 @@ The unified report's weighted scorecard approach (combining speed, quality, eval
 ## Documentation
 
 - **[Testing Guide](docs/TESTING.md)** — How to run and contribute tests
+- **[Benchmark History](docs/benchmark_history.md)** — Complete run history and settings timeline
+- **[Definitive Model Settings](docs/definitive_model_settings.md)** — Proven per-model settings backed by data
+- **[oMLX Optimization Guide](docs/omlx_optimization_guide.md)** — Tuning reference for oMLX on Apple Silicon
+- **[Benchmark Comparison](docs/benchmark_comparison.md)** — Comparison with sql-benchmark.nicklothian.com
+- **[Optimization Plan](docs/plans/benchmark_optimization_plan.md)** — Master benchmark optimization plan
 - **[Contributing](CONTRIBUTING.md)** — Development setup and contribution guidelines
 
 ## License

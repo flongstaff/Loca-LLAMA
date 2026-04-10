@@ -55,6 +55,7 @@ class RuntimeInfo:
     models: list[str]
     version: str | None = None
     api_key: str | None = None
+    admin_available: bool = False  # True if oMLX admin API is accessible
 
 
 BENCH_PROMPTS = {
@@ -127,7 +128,24 @@ def detect_omlx() -> RuntimeInfo | None:
                         models = [m["id"] for m in mdata.get("data", [])]
                 except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError, OSError, TimeoutError, KeyError) as e:
                     logger.debug("detect_omlx: failed to list models: %s", e)
-                return RuntimeInfo(name="omlx", url=url, models=models, api_key=api_key)
+                # Attempt admin API auto-login for extended features
+                admin_available = False
+                if api_key:
+                    try:
+                        from loca_llama.omlx_client import OmlxAdminClient
+                        admin_client = OmlxAdminClient(url, api_key=api_key, timeout=3)
+                        admin_client.login()
+                        admin_available = True
+                        logger.debug("detect_omlx: admin API available")
+                    except Exception as e:
+                        logger.debug("detect_omlx: admin API not available: %s", e)
+
+                version = data.get("version", data.get("server_version"))
+                return RuntimeInfo(
+                    name="omlx", url=url, models=models,
+                    api_key=api_key, version=version,
+                    admin_available=admin_available,
+                )
     except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError, OSError, TimeoutError) as e:
         logger.debug("detect_omlx: health check failed: %s", e)
     return None
@@ -545,6 +563,13 @@ def benchmark_llama_cpp_native(
 ) -> BenchmarkResult:
     """Run benchmark using llama.cpp CLI directly."""
     exe = shutil.which("llama-cli") or shutil.which("llama-cpp") or shutil.which("main")
+    # Reject paths that could inject CLI flags
+    if model_path.startswith("-"):
+        return _make_fail_result(
+            model_path, "llama.cpp-cli", context_length,
+            "Invalid model path (must not start with '-')", run_number,
+        )
+
     if not exe:
         return _make_fail_result(
             Path(model_path).stem, "llama.cpp-cli", context_length,
@@ -742,6 +767,13 @@ def benchmark_with_server(
     (process terminated, memory freed) when done or on error.
     """
     model_name = Path(model_path).stem
+
+    # Reject paths that could inject CLI flags
+    if model_path.startswith("-"):
+        return [_make_fail_result(
+            model_path, "llama.cpp-server", context_length,
+            "Invalid model path (must not start with '-')", 1,
+        )]
 
     exe = shutil.which("llama-server") or shutil.which("server")
     if not exe:

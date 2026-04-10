@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { escapeHtml } from "./utils.js";
-import { setupCanvas, getThemeColors, drawGuideLines, drawAreaLine, drawTimeLabels } from "./chart.js";
+import { setupCanvas, getThemeColors, drawGuideLines, drawAreaLine, drawTimeLabels, observeResize } from "./chart.js";
 
 const MAX_MEMORY_SLOTS = 60;
 let memoryPollTimer = null;
@@ -113,6 +113,9 @@ function renderMemoryChart() {
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
   };
   drawTimeLabels(ctx, pad, w, h, timestamps, MAX_MEMORY_SLOTS, formatTime);
+
+  // Auto-resize on container change
+  observeResize(canvas, renderMemoryChart);
 }
 
 async function loadMemoryReport() {
