@@ -207,11 +207,16 @@ async def get_scorecards(
             }
 
         if card.realworld_data:
+            by_cat = card.realworld_data.get("by_category", {})
             sc["realworld"] = {
                 "pass_rate": card.realworld_data.get("pass_rate", 0),
                 "avg_score": card.realworld_data.get("avg_score", 0),
                 "total_tasks": card.realworld_data.get("total_tasks", 0),
                 "score_dist": card.realworld_data.get("score_dist", {}),
+                "by_category": {
+                    cat: data.get("avg_score", 0)
+                    for cat, data in by_cat.items()
+                },
             }
 
         if card.throughput_data:

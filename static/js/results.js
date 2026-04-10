@@ -605,6 +605,38 @@ function _buildDetailPanel(sc) {
   }
   if (extras.length) addSection("Summary", extras);
 
+  // Per-category real-world radar (model fingerprint)
+  if (sc.realworld && sc.realworld.by_category && Object.keys(sc.realworld.by_category).length >= 3) {
+    const catSection = document.createElement("div");
+    catSection.className = "lb-detail-section";
+    const catTitle = document.createElement("div");
+    catTitle.className = "lb-detail-title";
+    catTitle.textContent = "Real-World by Category";
+    catSection.appendChild(catTitle);
+
+    const chartWrap = document.createElement("div");
+    chartWrap.className = "lb-detail-radar-wrap";
+    const canvas = document.createElement("canvas");
+    canvas.className = "lb-detail-radar-canvas";
+    chartWrap.appendChild(canvas);
+    catSection.appendChild(chartWrap);
+    panel.appendChild(catSection);
+
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => {
+      const cats = Object.entries(sc.realworld.by_category)
+        .filter(([k]) => k !== "contamination")
+        .sort((a, b) => b[1] - a[1]);
+      const labels = cats.map(([k]) => k.replace("_", " "));
+      const values = cats.map(([, v]) => v);
+      const palette = getChartPalette(1);
+      drawRadarChart(canvas, {
+        labels,
+        datasets: [{ label: sc.model.slice(0, 20), values, color: palette[0] }],
+      }, { height: 220, maxValue: 1, animate: !prefersReduced });
+    });
+  }
+
   return panel;
 }
 
@@ -741,6 +773,7 @@ function renderModelRadar() {
     if (sc.quality && sc.quality.pass_rate > 0) dims++;
     if (sc.eval && Object.keys(sc.eval).length > 0) dims++;
     if (sc.sql && sc.sql.pass_rate > 0) dims++;
+    if (sc.realworld && sc.realworld.pass_rate > 0) dims++;
     return dims >= 3;
   });
 
@@ -824,11 +857,12 @@ function renderModelRadar() {
           sc.quality ? sc.quality.pass_rate : 0,
           evalAvg,
           sc.sql ? sc.sql.pass_rate : 0,
+          sc.realworld ? sc.realworld.pass_rate : 0,
         ],
         color: palette[selected.indexOf(sc.model) % palette.length],
       };
     });
-    const radarData = { labels: ["Speed", "Quality", "Eval", "SQL"], datasets };
+    const radarData = { labels: ["Speed", "Quality", "Eval", "SQL", "Real-World"], datasets };
     drawRadarChart(canvas, radarData, { title: "", height: 380, maxValue: 1 });
   }
 
