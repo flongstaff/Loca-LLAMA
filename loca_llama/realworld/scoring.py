@@ -15,6 +15,15 @@ if TYPE_CHECKING:
 
 
 # ---------------------------------------------------------------------------
+# Think-tag stripping (for reasoning models that emit <think>…</think>)
+# ---------------------------------------------------------------------------
+
+def strip_think_tags(text: str) -> str:
+    """Remove <think>…</think> blocks from *text* and return the remainder."""
+    return re.sub(r"<think>.*?</think>\n?", "", text, flags=re.DOTALL).strip()
+
+
+# ---------------------------------------------------------------------------
 # Code-block extraction
 # ---------------------------------------------------------------------------
 
@@ -113,6 +122,7 @@ def score_tier1(response: str, task: RealworldTask) -> float:
     # Lazy import: keeps module importable without sandbox deps at load time
     from loca_llama import code_sandbox  # noqa: PLC0415
 
+    response = strip_think_tags(response)
     validation = task.validation
     is_runnable: bool = validation.get("runnable", False)
 
@@ -162,6 +172,7 @@ def score_tier2(response: str, task: RealworldTask) -> float:
 
     Returns a float in [0.0, 1.0].
     """
+    response = strip_think_tags(response)
     validation = task.validation
 
     # Gate 1 — must_not_contain
